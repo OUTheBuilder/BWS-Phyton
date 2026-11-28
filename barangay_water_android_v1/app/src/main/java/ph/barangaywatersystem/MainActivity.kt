@@ -62,9 +62,13 @@ private fun MeterReaderLocalScreen(dao: ReadingDao, onQueueSync: () -> Unit) {
                     )
                     scope.launch {
                         try {
-                            dao.insert(row)
-                            message = "Saved on this phone. This test record has not been sent to the server."
-                            account = ""; consumerId = ""; periodId = ""; previous = ""; current = ""
+                            if (dao.hasReadingForPeriod(row.consumerId, row.billingPeriodId)) {
+                                message = "A local reading already exists for this consumer and billing period. Review the saved record instead of creating a duplicate."
+                            } else {
+                                dao.insert(row)
+                                message = "Saved on this phone. This test record has not been sent to the server."
+                                account = ""; consumerId = ""; periodId = ""; previous = ""; current = ""
+                            }
                         } catch (e: Exception) {
                             message = "Could not save locally: ${e.message ?: "database error"}"
                         }
