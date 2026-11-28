@@ -10,7 +10,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import ph.barangaywatersystem.data.AppDatabase
 import ph.barangaywatersystem.data.ReadingDao
@@ -75,7 +74,10 @@ private fun MeterReaderLocalScreen(dao: ReadingDao, onQueueSync: () -> Unit) {
                     }
                 }
             }) { Text("Save locally") }
-            OutlinedButton(onClick = onQueueSync) { Text("Queue sync") }
+            OutlinedButton(onClick = {
+                onQueueSync()
+                message = "Sync is not configured yet. Your local test readings remain saved on this phone and have not been uploaded."
+            }) { Text("Queue sync") }
         }
         Text(message, style = MaterialTheme.typography.bodySmall)
         Text("Saved local test readings (${readings.size})", style = MaterialTheme.typography.titleMedium)
