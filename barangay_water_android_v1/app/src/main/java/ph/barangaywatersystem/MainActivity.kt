@@ -49,8 +49,8 @@ private fun MeterReaderLocalScreen(dao: ReadingDao, onQueueSync: () -> Unit) {
             Button(onClick = {
                 val prev = previous.toBigDecimalOrNull()
                 val curr = current.toBigDecimalOrNull()
-                if (account.isBlank() || consumerId.isBlank() || periodId.isBlank() || prev == null || curr == null || curr < prev) {
-                    message = "Enter all IDs and valid readings. Present reading must not be less than previous reading."
+                if (account.isBlank() || consumerId.isBlank() || periodId.isBlank() || prev == null || curr == null || prev < java.math.BigDecimal.ZERO || curr < prev) {
+                    message = "Enter all IDs and valid non-negative readings. Present reading must not be less than previous reading."
                 } else {
                     val row = ReadingEntity(
                         clientSubmissionId = UUID.randomUUID().toString(),
