@@ -318,6 +318,7 @@ def list_pending_online_payments(
         "amount": str(payment.amount), "method": payment.method,
         "transaction_reference": payment.transaction_reference,
         "proof_reference": payment.proof_reference,
+        "target_bill_id": str(payment.target_bill_id) if payment.target_bill_id else None,
         "received_at": payment.received_at,
         "recorded_by_user_id": str(payment.recorded_by_user_id),
     } for payment, consumer in rows]
@@ -338,9 +339,10 @@ def verify_online_payment(
     if payment is None:
         raise HTTPException(404, "Pending online payment not found.")
     if data.approved:
-        if data.bill_id is None:
+        bill_id = data.bill_id or payment.target_bill_id
+        if bill_id is None:
             raise HTTPException(422, "Select the bill to receive this verified payment.")
-        _allocate_payment(db, payment, data.bill_id, association_id)
+        _allocate_payment(db, payment, bill_id, association_id)
         payment.status = "confirmed"
         action = "payment.online.verify"
     else:
