@@ -387,7 +387,8 @@ private fun MeterReaderLocalScreen(
                             consumerId = consumerId.trim(), accountNumber = account.trim(), consumerName = selectedConsumerName,
                             billingPeriodId = periodId.trim(), previousReading = prev.toPlainString(), currentReading = curr.toPlainString(),
                             deviceCapturedAt = OffsetDateTime.now().toString(), deviceKey = sessions.deviceKey(),
-                            deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".take(80)
+                            deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".take(80),
+                            readerUsername = sessions.username().orEmpty()
                         )
                         scope.launch {
                             try {
@@ -419,6 +420,7 @@ private fun MeterReaderLocalScreen(
                     Column(Modifier.padding(12.dp)) {
                         Text("${item.accountNumber} · ${item.previousReading} → ${item.currentReading}")
                         if (item.consumerName.isNotBlank()) Text(item.consumerName, style = MaterialTheme.typography.bodyMedium)
+                        Text("Recorded by: ${item.readerUsername.ifBlank { "Unknown staff account" }}", style = MaterialTheme.typography.bodySmall)
                         val savedUsage = run {
                             val prev = item.previousReading.toBigDecimalOrNull()
                             val curr = item.currentReading.toBigDecimalOrNull()
