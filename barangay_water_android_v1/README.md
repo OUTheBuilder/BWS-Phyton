@@ -11,9 +11,11 @@ Android Studio source scaffold; **not a finished app, not field-ready, and no AP
 - Basic app entry screen.
 - Room database and local reading outbox model/DAO.
 - Retrofit sync request/result models matching the Backend v0.6 contract.
+- Backend v0.6 login/profile/device-enrollment API contracts.
+- HTTPS-only Retrofit client and Android Keystore AES-GCM token storage (not yet wired into the screen).
 - WorkManager network-constrained retry scheduling scaffold.
 
 ## Not yet implemented / tested
-Login and secure token storage, reader assignment download, device enrollment, actual outbox save flow, authenticated sync response handling, correction history, conflict resolution, photo capture/upload, Admin/Treasurer/Consumer panels, notifications, Bluetooth printing, and Android automated tests. The sync worker currently retries when outbox items exist; it does not yet send them. Do not use this starter for real meter readings.
+Login UI/session wiring, reader assignment download, device enrollment UI, actual authenticated outbox sync and response handling, correction history, conflict resolution, photo capture/upload, Admin/Treasurer/Consumer panels, notifications, Bluetooth printing, and Android automated tests. The sync worker does not yet send readings. Do not use this starter for real meter readings.
 
-Configure the backend base URL and authentication before integration. For emulator localhost, the host is typically `10.0.2.2`; physical devices need the computer's LAN address or a deployed HTTPS URL. Do not use cleartext HTTP in production.
+Configure the backend URL at build time with `-PBWS_API_BASE_URL=https://your-backend-host/` (include the trailing slash). The API client rejects non-HTTPS URLs. No production backend URL is set in this repository. The auth/session pieces are not connected to the UI or sync worker yet.
