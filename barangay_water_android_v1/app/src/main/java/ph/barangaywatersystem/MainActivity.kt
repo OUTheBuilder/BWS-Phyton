@@ -19,6 +19,7 @@ import ph.barangaywatersystem.data.SessionStore
 import ph.barangaywatersystem.network.ApiClient
 import ph.barangaywatersystem.network.ApiConfiguration
 import ph.barangaywatersystem.network.DeviceEnrollRequest
+import ph.barangaywatersystem.network.PasswordChangeRequest
 import ph.barangaywatersystem.network.AuthApi
 import ph.barangaywatersystem.network.StaffProfile
 import ph.barangaywatersystem.sync.SyncWorker
@@ -57,6 +58,11 @@ private fun MeterReaderLocalScreen(
     var loggingIn by remember { mutableStateOf(false) }
     var enrolling by remember { mutableStateOf(false) }
     var deviceStatus by remember { mutableStateOf("") }
+    var currentPassword by remember { mutableStateOf("") }
+    var newPassword by remember { mutableStateOf("") }
+    var confirmPassword by remember { mutableStateOf("") }
+    var passwordStatus by remember { mutableStateOf("") }
+    var changingPassword by remember { mutableStateOf(false) }
 
     var account by remember { mutableStateOf("") }
     var consumerId by remember { mutableStateOf("") }
@@ -115,7 +121,7 @@ private fun MeterReaderLocalScreen(
                             profile = staff
                             password = ""
                             loginMessage = if (token.must_change_password || staff.must_change_password) {
-                                "Signed in. Password change is required before using this account; that workflow is not available in this build."
+                                "Signed in. Change your temporary password before using the app."
                             } else {
                                 "Signed in as ${staff.first_name} ${staff.last_name}."
                             }
@@ -163,7 +169,27 @@ private fun MeterReaderLocalScreen(
             ) { Text(if (enrolling) "Requesting enrollment…" else "Request this phone as a reading device") }
             if (deviceStatus.isNotBlank()) Text(deviceStatus, style = MaterialTheme.typography.bodySmall)
             if (profile?.must_change_password == true) {
-                Text("Password change is required. Do not use this account for field work until that workflow is enabled.")
+                Text("Change temporary password", style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(currentPassword, { currentPassword = it }, label = { Text("Current / temporary password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(newPassword, { newPassword = it }, label = { Text("New password (at least 12 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(confirmPassword, { confirmPassword = it }, label = { Text("Confirm new password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Button(enabled = !changingPassword && currentPassword.isNotEmpty() && newPassword.length >= 12 && newPassword == confirmPassword && newPassword != currentPassword && ApiConfiguration.BASE_URL.isNotBlank(), onClick = {
+                    changingPassword = true
+                    passwordStatus = "Updating password…"
+                    scope.launch {
+                        try {
+                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(AuthApi::class.java)
+                            val token = sessions.accessToken() ?: error("Session expired")
+                            api.changePassword("Bearer $token", PasswordChangeRequest(currentPassword, newPassword))
+                            profile = api.me("Bearer $token")
+                            currentPassword = ""; newPassword = ""; confirmPassword = ""
+                            passwordStatus = "Password changed. You can now use the app."
+                        } catch (e: Exception) {
+                            passwordStatus = "Password change failed. Verify the current password and connection."
+                        } finally { changingPassword = false }
+                    }
+                }) { Text(if (changingPassword) "Updating…" else "Change password") }
+                if (passwordStatus.isNotBlank()) Text(passwordStatus, style = MaterialTheme.typography.bodySmall)
             }
             OutlinedButton(onClick = {
                 sessions.clear()
