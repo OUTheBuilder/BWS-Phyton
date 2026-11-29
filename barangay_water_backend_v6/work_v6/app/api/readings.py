@@ -833,3 +833,19 @@ def list_reading_requests(actor: User = Depends(require_permission("reading.view
     return [{"id": str(x.id), "consumer_id": str(x.consumer_id) if x.consumer_id else None,
              "task_description": x.task_description, "requested_by_user_id": str(x.requested_by_user_id),
              "requested_at": x.requested_at, "status": x.status} for x in rows]
+
+
+@router.get("/billing-periods")
+def list_billing_periods(actor: User = Depends(require_permission("reading.view")),
+                        db: Session = Depends(get_db)):
+    """List billing periods belonging only to the signed-in staff member's association."""
+    association_id = _assoc(actor)
+    rows = db.query(BillingPeriod).filter(
+        BillingPeriod.association_id == association_id
+    ).order_by(BillingPeriod.starts_on.desc(), BillingPeriod.period_code.desc()).all()
+    return {"items": [
+        {"id": str(period.id), "period_code": period.period_code,
+         "starts_on": period.starts_on, "ends_on": period.ends_on,
+         "status": period.status}
+        for period in rows
+    ]}
