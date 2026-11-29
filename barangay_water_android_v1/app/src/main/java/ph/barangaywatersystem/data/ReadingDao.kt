@@ -19,4 +19,7 @@ interface ReadingDao {
 
     @Query("UPDATE reading_outbox SET syncStatus=:status,serverReadingId=:serverId,lastError=:error WHERE clientSubmissionId=:id")
     suspend fun updateSync(id: String, status: String, serverId: String?, error: String?)
+
+    @Query("UPDATE reading_outbox SET syncStatus=:status,lastError=:error WHERE clientSubmissionId=:id")
+    suspend fun updateSyncStatus(id: String, status: String, error: String?)
 }
