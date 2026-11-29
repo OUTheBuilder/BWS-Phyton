@@ -9,6 +9,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.permissions import require_permission
 from app.core.billing_service import assess_overdue_for_association
+from app.core.billing_rules import remaining_bill_balance
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.identity import User, Role, RolePermission, Permission, UserRole
@@ -174,7 +175,7 @@ def _allocate_payment(db: Session, payment: Payment, bill_id: UUID, association_
         BillPenalty.bill_id == bill.id,
         BillPenalty.association_id == association_id,
     ).scalar() or Decimal("0.00")
-    balance = Decimal(bill.total_amount) + Decimal(penalties) - Decimal(already_paid)
+    balance = remaining_bill_balance(Decimal(bill.total_amount), Decimal(penalties), Decimal(already_paid))
     if balance <= 0:
         raise HTTPException(409, "This bill is already fully paid.")
     if payment.amount > balance:
@@ -211,7 +212,7 @@ def list_outstanding_bills(
             BillPenalty.bill_id == bill.id,
             BillPenalty.association_id == association_id,
         ).scalar() or Decimal("0.00")
-        balance = Decimal(bill.total_amount) + Decimal(penalties) - Decimal(paid)
+        balance = remaining_bill_balance(Decimal(bill.total_amount), Decimal(penalties), Decimal(paid))
         if balance > 0:
             items.append({
                 "bill_id": str(bill.id), "consumer_id": str(consumer.id),
