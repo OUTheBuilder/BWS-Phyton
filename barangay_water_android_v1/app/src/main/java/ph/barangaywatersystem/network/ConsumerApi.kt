@@ -48,6 +48,13 @@ data class ConsumerListResponse(
 )
 
 interface ConsumerApi {
+    @POST("api/v1/consumers/{consumerId}/account")
+    suspend fun createConsumerAccount(
+        @Header("Authorization") bearer: String,
+        @retrofit2.http.Path("consumerId") consumerId: String,
+        @Body request: ConsumerAccountCreateRequest
+    ): ConsumerAccountCreatedRecord
+
     @POST("api/v1/consumers")
     suspend fun createConsumer(
         @Header("Authorization") bearer: String,
