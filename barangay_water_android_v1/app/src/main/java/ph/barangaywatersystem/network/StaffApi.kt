@@ -6,6 +6,7 @@ import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
+import retrofit2.http.PATCH
 
 data class AssociationRoleRecord(
     val id: String,
@@ -83,6 +84,12 @@ interface StaffApi {
     suspend fun listStaff(
         @Header("Authorization") bearer: String
     ): List<AssociationStaffRecord>
+
+    @PATCH("api/v1/staff/{userId}/deactivate")
+    suspend fun deactivateStaff(
+        @Header("Authorization") bearer: String,
+        @Path("userId") userId: String
+    ): Map<String, Any>
 
     @POST("api/v1/staff")
     suspend fun createStaff(
