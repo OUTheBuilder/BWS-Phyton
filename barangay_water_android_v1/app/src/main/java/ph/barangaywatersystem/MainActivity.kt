@@ -36,6 +36,8 @@ import ph.barangaywatersystem.network.AssociationRoleRecord
 import ph.barangaywatersystem.network.AssociationStaffRecord
 import ph.barangaywatersystem.network.PermissionCatalogItem
 import ph.barangaywatersystem.network.RolePermissionUpdateRequest
+import ph.barangaywatersystem.network.PaymentSettingsApi
+import ph.barangaywatersystem.network.PaymentAccountSettingsUpdate
 import ph.barangaywatersystem.sync.SyncWorker
 import org.json.JSONArray
 import org.json.JSONObject
@@ -115,6 +117,12 @@ private fun MeterReaderLocalScreen(
     var savingRolePermissions by remember { mutableStateOf(false) }
     var staffPendingDeactivation by remember { mutableStateOf<AssociationStaffRecord?>(null) }
     var deactivatingStaff by remember { mutableStateOf(false) }
+    var showPaymentSettings by remember { mutableStateOf(false) }
+    var gcashAccountNumber by remember { mutableStateOf("") }
+    var mayaAccountNumber by remember { mutableStateOf("") }
+    var paymentSettingsStatus by remember { mutableStateOf("") }
+    var loadingPaymentSettings by remember { mutableStateOf(false) }
+    var savingPaymentSettings by remember { mutableStateOf(false) }
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
     var loadingPeriods by remember { mutableStateOf(false) }
@@ -608,6 +616,78 @@ private fun MeterReaderLocalScreen(
                     ) { Text("Cancel") }
                 }
             )
+        }
+        if (profile != null && profile?.association_id != null && profile?.must_change_password == false) {
+            Divider()
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    showPaymentSettings = !showPaymentSettings
+                    if (showPaymentSettings) {
+                        loadingPaymentSettings = true
+                        paymentSettingsStatus = "Loading association payment accounts…"
+                        scope.launch {
+                            try {
+                                val token = sessions.accessToken() ?: error("Session expired")
+                                val settings = ApiClient.create(ApiConfiguration.BASE_URL)
+                                    .create(PaymentSettingsApi::class.java)
+                                    .getAccountSettings("Bearer $token")
+                                gcashAccountNumber = settings.gcash_number.orEmpty()
+                                mayaAccountNumber = settings.maya_number.orEmpty()
+                                paymentSettingsStatus = "Payment accounts loaded for ${settings.association_name}."
+                            } catch (_: Exception) {
+                                paymentSettingsStatus = "Access denied or unable to load settings. This account needs payment.settings.manage permission."
+                            } finally { loadingPaymentSettings = false }
+                        }
+                    }
+                }
+            ) { Text(if (showPaymentSettings) "Close payment account settings" else "Treasurer · GCash and Maya settings") }
+            if (showPaymentSettings) {
+                Text("Association online payment accounts", style = MaterialTheme.typography.titleMedium)
+                Text("Enter only the GCash and/or Maya number owned or officially designated by this association. Consumers will use these details to pay the association directly.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = gcashAccountNumber,
+                    onValueChange = { gcashAccountNumber = it },
+                    label = { Text("Association GCash number") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                OutlinedTextField(
+                    value = mayaAccountNumber,
+                    onValueChange = { mayaAccountNumber = it },
+                    label = { Text("Association Maya number") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Button(
+                    enabled = !loadingPaymentSettings && !savingPaymentSettings && ApiConfiguration.BASE_URL.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        savingPaymentSettings = true
+                        paymentSettingsStatus = "Saving payment account settings…"
+                        scope.launch {
+                            try {
+                                val token = sessions.accessToken() ?: error("Session expired")
+                                ApiClient.create(ApiConfiguration.BASE_URL)
+                                    .create(PaymentSettingsApi::class.java)
+                                    .updateAccountSettings(
+                                        "Bearer $token",
+                                        PaymentAccountSettingsUpdate(
+                                            gcash_number = gcashAccountNumber.trim().ifBlank { null },
+                                            maya_number = mayaAccountNumber.trim().ifBlank { null }
+                                        )
+                                    )
+                                paymentSettingsStatus = "GCash and Maya account settings saved for this association."
+                            } catch (_: Exception) {
+                                paymentSettingsStatus = "Could not save. Check number format and confirm payment.settings.manage permission."
+                            } finally { savingPaymentSettings = false }
+                        }
+                    }
+                ) { Text(if (savingPaymentSettings) "Saving…" else "Save association payment accounts") }
+                if (loadingPaymentSettings) CircularProgressIndicator()
+                if (paymentSettingsStatus.isNotBlank()) Text(paymentSettingsStatus, style = MaterialTheme.typography.bodySmall)
+                Text("Online payments are limited to GCash and Maya. Meter readers must not collect or record electronic payments.", style = MaterialTheme.typography.bodySmall)
+            }
         }
         Divider()
         Text("Billing period", style = MaterialTheme.typography.titleMedium)
