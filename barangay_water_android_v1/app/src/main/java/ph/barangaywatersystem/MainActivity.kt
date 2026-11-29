@@ -112,6 +112,7 @@ private fun MeterReaderLocalScreen(
     var newAddress by remember { mutableStateOf("") }
     var newSitioPurok by remember { mutableStateOf("") }
     var newContactNumber by remember { mutableStateOf("") }
+    var newShowMeterPhoto by remember { mutableStateOf(false) }
     var creatingConsumer by remember { mutableStateOf(false) }
     var createConsumerStatus by remember { mutableStateOf("") }
     var createdConsumerForLogin by remember { mutableStateOf<ConsumerRecord?>(null) }
@@ -502,6 +503,10 @@ private fun MeterReaderLocalScreen(
                 OutlinedTextField(newAddress, { newAddress = it }, label = { Text("Full address *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(newSitioPurok, { newSitioPurok = it }, label = { Text("Sitio / Purok") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(newContactNumber, { newContactNumber = it }, label = { Text("Contact number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Checkbox(checked = newShowMeterPhoto, onCheckedChange = { newShowMeterPhoto = it })
+                    Text("Allow this consumer to view meter-reading photos", modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
+                }
                 Button(
                     enabled = !creatingConsumer && newAccountNumber.isNotBlank() &&
                         newFirstName.isNotBlank() && newLastName.isNotBlank() && newAddress.isNotBlank(),
@@ -519,7 +524,8 @@ private fun MeterReaderLocalScreen(
                                     last_name = newLastName.trim(),
                                     address = newAddress.trim(),
                                     sitio_purok = newSitioPurok.trim().ifBlank { null },
-                                    contact_number = newContactNumber.trim().ifBlank { null }
+                                    contact_number = newContactNumber.trim().ifBlank { null },
+                                    show_meter_photo = newShowMeterPhoto
                                 ))
                                 consumers = api.listConsumers("Bearer $token", limit = 100).items
                                 createdConsumerForLogin = created
@@ -527,7 +533,7 @@ private fun MeterReaderLocalScreen(
                                 consumerLoginStatus = "Consumer record created. You can now issue an individual consumer login."
                                 consumerAccountSlip = ""
                                 newAccountNumber = ""; newFirstName = ""; newMiddleName = ""
-                                newLastName = ""; newAddress = ""; newSitioPurok = ""; newContactNumber = ""
+                                newLastName = ""; newAddress = ""; newSitioPurok = ""; newContactNumber = ""; newShowMeterPhoto = false
                                 createConsumerStatus = "Created \${created.account_number} successfully in this association."
                             } catch (e: Exception) {
                                 createConsumerStatus = "Could not create account. Check required fields, duplicate account number, backend connection, and consumer.manage permission."
