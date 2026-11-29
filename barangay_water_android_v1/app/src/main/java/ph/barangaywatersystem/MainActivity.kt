@@ -110,6 +110,8 @@ private fun MeterReaderLocalScreen(
     var selectedRolePermissions by remember { mutableStateOf<Set<String>>(emptySet()) }
     var loadingRolePermissions by remember { mutableStateOf(false) }
     var savingRolePermissions by remember { mutableStateOf(false) }
+    var staffPendingDeactivation by remember { mutableStateOf<AssociationStaffRecord?>(null) }
+    var deactivatingStaff by remember { mutableStateOf(false) }
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
     var loadingPeriods by remember { mutableStateOf(false) }
@@ -530,10 +532,49 @@ private fun MeterReaderLocalScreen(
                             Text("${member.first_name} ${member.last_name} · ${member.username}")
                             Text("Role: ${member.role} · ${if (member.is_active) "Active" else "Inactive"}", style = MaterialTheme.typography.bodySmall)
                             if (member.must_change_password) Text("Temporary password change required", style = MaterialTheme.typography.bodySmall)
+                            if (member.is_active) {
+                                TextButton(onClick = { staffPendingDeactivation = member }) {
+                                    Text("Deactivate staff account", color = MaterialTheme.colorScheme.error)
+                                }
+                            }
                         }
                     }
                 }
             }
+        }
+        if (staffPendingDeactivation != null) {
+            AlertDialog(
+                onDismissRequest = { if (!deactivatingStaff) staffPendingDeactivation = null },
+                title = { Text("Deactivate staff account?") },
+                text = { Text("This will prevent ${staffPendingDeactivation?.username} from signing in. Existing readings and payment audit records will remain.") },
+                confirmButton = {
+                    TextButton(
+                        enabled = !deactivatingStaff,
+                        onClick = {
+                            val target = staffPendingDeactivation ?: return@TextButton
+                            deactivatingStaff = true
+                            scope.launch {
+                                try {
+                                    val token = sessions.accessToken() ?: error("Session expired")
+                                    val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                    api.deactivateStaff("Bearer $token", target.id)
+                                    associationStaff = api.listStaff("Bearer $token")
+                                    staffStatus = "Deactivated ${target.username}. Existing audit records were preserved."
+                                    staffPendingDeactivation = null
+                                } catch (_: Exception) {
+                                    staffStatus = "Could not deactivate this staff account. Check staff.deactivate permission and backend connection."
+                                } finally { deactivatingStaff = false }
+                            }
+                        }
+                    ) { Text(if (deactivatingStaff) "Deactivating…" else "Deactivate") }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !deactivatingStaff,
+                        onClick = { staffPendingDeactivation = null }
+                    ) { Text("Cancel") }
+                }
+            )
         }
         Divider()
         Text("Billing period", style = MaterialTheme.typography.titleMedium)
