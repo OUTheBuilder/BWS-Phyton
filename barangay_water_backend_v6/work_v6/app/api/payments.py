@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.permissions import require_permission
+from app.core.billing_service import assess_overdue_for_association
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.identity import User, Role, RolePermission, Permission, UserRole
@@ -192,6 +193,7 @@ def list_outstanding_bills(
     db: Session = Depends(get_db),
 ):
     association_id = _association_id(actor)
+    assess_overdue_for_association(db, association_id, actor.id)
     rows = db.query(Bill, Consumer).join(
         Consumer, Consumer.id == Bill.consumer_id
     ).filter(
