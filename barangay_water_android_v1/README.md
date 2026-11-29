@@ -16,7 +16,7 @@ Android Studio source scaffold; **not a finished app, not field-ready, and no AP
 - An authenticated device-enrollment request using a stable per-install device key; the app displays the backend's returned enrollment status. The key survives staff sign-out.
 - HTTPS-only Retrofit client and Android Keystore AES-GCM token storage.
 - WorkManager sync worker that sends pending rows with the staff token and only updates rows after matching server results.
-- Server `SYNCED`/`ALREADY_SYNCED` outcomes mark a row synced; `DUPLICATE_REVIEW` and `REJECTED` are retained as review states. Unknown or missing outcomes remain retryable.
+- Server `SYNCED`/`ALREADY_SYNCED` outcomes mark a row synced; `DUPLICATE_REVIEW` and `REJECTED` are retained as review states; a device-authorization rejection is held as `WAITING_DEVICE_APPROVAL` and can be retried after the device is approved. Unknown or missing outcomes remain retryable.
 
 ## Not yet implemented / tested
 Password-change-required accounts are blocked only by warning text, not a server-enforced password-change flow. Reader assignment download, device approval management, sync conflict resolution UI, correction history, photo capture/upload, Admin/Treasurer/Consumer panels, notifications, Bluetooth printing, and Android automated tests remain unimplemented. The sync worker has not been built or tested against a deployed backend. Do not use this starter for real meter readings.
