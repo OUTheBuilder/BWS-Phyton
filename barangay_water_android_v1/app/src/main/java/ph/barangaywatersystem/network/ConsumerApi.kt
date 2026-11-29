@@ -27,7 +27,9 @@ data class ConsumerCreateRequest(
     val address: String,
     val sitio_purok: String? = null,
     val contact_number: String? = null,
-    val show_meter_photo: Boolean = false
+    val show_meter_photo: Boolean = false,
+    val selfie_image_base64: String? = null,
+    val selfie_content_type: String? = null
 )
 
 data class ConsumerAccountCreateRequest(val username: String? = null)
