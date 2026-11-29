@@ -140,6 +140,7 @@ private fun MeterReaderLocalScreen(
     var loadingPaymentOperations by remember { mutableStateOf(false) }
     var submittingPayment by remember { mutableStateOf(false) }
     var verifyingPaymentId by remember { mutableStateOf("") }
+    var paymentReceiptText by remember { mutableStateOf("") }
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
     var loadingPeriods by remember { mutableStateOf(false) }
@@ -779,11 +780,24 @@ private fun MeterReaderLocalScreen(
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
                                             val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
-                                            api.recordCashPayment("Bearer $token", CashPaymentRequest(bill.consumer_id, bill.bill_id, paymentAmount))
+                                            val recorded = api.recordCashPayment("Bearer $token", CashPaymentRequest(bill.consumer_id, bill.bill_id, paymentAmount))
+                                            val receipt = api.getReceipt("Bearer $token", recorded.payment_id)
+                                            paymentReceiptText = buildString {
+                                                appendLine(receipt.association_name)
+                                                appendLine("OFFICIAL PAYMENT RECEIPT")
+                                                appendLine("Receipt: \${receipt.receipt_number}")
+                                                appendLine("Consumer: \${receipt.consumer_name}")
+                                                appendLine("Account: \${receipt.account_number}")
+                                                appendLine("Amount: PHP \${receipt.amount}")
+                                                appendLine("Method: \${receipt.method.uppercase()}")
+                                                appendLine("Status: \${receipt.status.uppercase()}")
+                                                appendLine("Recorded by: \${receipt.recorded_by}")
+                                                receipt.allocations.forEach { appendLine("Bill \${it.period_code}: PHP \${it.amount_applied}") }
+                                            }
                                             outstandingBills = api.outstandingBills("Bearer $token").items
                                             selectedPaymentBill = null
                                             paymentAmount = ""
-                                            paymentOperationsStatus = "Cash payment recorded and attributed to your staff login. The bill balance has been updated."
+                                            paymentOperationsStatus = "Cash payment recorded. Digital receipt generated and bill balance updated."
                                         } catch (_: Exception) {
                                             paymentOperationsStatus = "Cash payment was not recorded. Check payment.record permission, amount, bill balance, and connection."
                                         } finally { submittingPayment = false }
@@ -856,9 +870,23 @@ private fun MeterReaderLocalScreen(
                                                     val token = sessions.accessToken() ?: error("Session expired")
                                                     val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
                                                     api.verifyOnlinePayment("Bearer $token", pending.payment_id, PaymentVerificationRequest(true, bill.bill_id, "Transfer checked and confirmed by treasurer."))
+                                                    val receipt = api.getReceipt("Bearer $token", pending.payment_id)
+                                                    paymentReceiptText = buildString {
+                                                        appendLine(receipt.association_name)
+                                                        appendLine("OFFICIAL PAYMENT RECEIPT")
+                                                        appendLine("Receipt: \${receipt.receipt_number}")
+                                                        appendLine("Consumer: \${receipt.consumer_name}")
+                                                        appendLine("Account: \${receipt.account_number}")
+                                                        appendLine("Amount: PHP \${receipt.amount}")
+                                                        appendLine("Method: \${receipt.method.uppercase()}")
+                                                        appendLine("Status: \${receipt.status.uppercase()}")
+                                                        appendLine("Transaction ref: \${receipt.transaction_reference.orEmpty()}")
+                                                        appendLine("Verified by: \${receipt.verified_by.orEmpty()}")
+                                                        receipt.allocations.forEach { appendLine("Bill \${it.period_code}: PHP \${it.amount_applied}") }
+                                                    }
                                                     pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
                                                     outstandingBills = api.outstandingBills("Bearer $token").items
-                                                    paymentOperationsStatus = "Online payment verified and allocated to bill ${bill.account_number}."
+                                                    paymentOperationsStatus = "Online payment verified, allocated, and digital receipt generated."
                                                 } catch (_: Exception) {
                                                     paymentOperationsStatus = "Verification failed. Check transfer evidence, remaining bill balance, and payment.verify permission."
                                                 } finally { verifyingPaymentId = "" }
@@ -888,6 +916,14 @@ private fun MeterReaderLocalScreen(
                     }
                 }
                 if (paymentOperationsStatus.isNotBlank()) Text(paymentOperationsStatus, style = MaterialTheme.typography.bodySmall)
+                if (paymentReceiptText.isNotBlank()) {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Digital payment receipt", style = MaterialTheme.typography.titleMedium)
+                            Text(paymentReceiptText, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 Text("Cash payments are recorded by the signed-in staff member. Meter readers must not record GCash or Maya transfers. Online payments remain pending until a Treasurer verifies them.", style = MaterialTheme.typography.bodySmall)
             }
         }
