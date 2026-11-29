@@ -169,6 +169,22 @@ def list_association_roles(association_id: UUID, actor: User = Depends(get_curre
              .order_by(Role.name).all())
     return [{"id": str(role.id), "name": role.name} for role in roles]
 
+
+@router.get("/roles/{role_id}/permissions")
+def get_role_permissions(role_id: UUID, actor: User = Depends(get_current_user),
+                         db: Session = Depends(get_db)):
+    _require_type(actor, "association_admin")
+    role = db.query(Role).filter(Role.id == role_id, Role.scope == "association",
+                                 Role.association_id == actor.association_id).first()
+    if not role:
+        raise HTTPException(404, "Role not found in your association.")
+    codes = (db.query(Permission.code)
+             .join(RolePermission, RolePermission.permission_id == Permission.id)
+             .filter(RolePermission.role_id == role.id)
+             .order_by(Permission.code).all())
+    return {"role_id": str(role.id), "permission_codes": [row[0] for row in codes]}
+
+
 @router.put("/roles/{role_id}/permissions")
 def replace_role_permissions(role_id: UUID, data: PermissionUpdate,
                              actor: User = Depends(get_current_user), db: Session = Depends(get_db)):
