@@ -2,6 +2,8 @@ package ph.barangaywatersystem
 
 import android.Manifest
 import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import java.io.ByteArrayOutputStream
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
@@ -263,6 +265,30 @@ private fun MeterReaderLocalScreen(
                 meterPhotoBase64 = null
                 meterPhotoContentType = null
                 meterPhotoStatus = "Could not read the selected meter photo."
+            }
+        }
+    }
+    val meterPhotoCamera = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) {
+            try {
+                val output = ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)
+                val bytes = output.toByteArray()
+                if (bytes.size !in 100..(5 * 1024 * 1024)) {
+                    meterPhotoBase64 = null
+                    meterPhotoContentType = null
+                    meterPhotoStatus = "Captured photo must be between 100 bytes and 5 MB."
+                } else {
+                    meterPhotoBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    meterPhotoContentType = "image/jpeg"
+                    meterPhotoStatus = "Meter photo captured (${bytes.size / 1024} KB). It will sync with this reading."
+                }
+            } catch (_: Exception) {
+                meterPhotoBase64 = null
+                meterPhotoContentType = null
+                meterPhotoStatus = "Could not process the captured meter photo."
             }
         }
     }
@@ -1448,10 +1474,14 @@ private fun MeterReaderLocalScreen(
             OutlinedTextField(periodId, { periodId = it }, label = { Text("Billing period ID (or select above)") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(previous, { previous = it }, label = { Text("Previous reading") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(current, { current = it }, label = { Text("Present reading") }, modifier = Modifier.fillMaxWidth())
-            OutlinedButton(
-                onClick = { meterPhotoPicker.launch("image/*") },
-                modifier = Modifier.fillMaxWidth()
-            ) { Text(if (meterPhotoBase64 == null) "Attach meter photo (optional)" else "Change attached meter photo") }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { meterPhotoCamera.launch(null) }, modifier = Modifier.weight(1f)) {
+                    Text("Take photo")
+                }
+                OutlinedButton(onClick = { meterPhotoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) {
+                    Text("Choose photo")
+                }
+            }
             Text(meterPhotoStatus, style = MaterialTheme.typography.bodySmall)
             val usagePreview = run {
                 val previousValue = previous.toBigDecimalOrNull()
