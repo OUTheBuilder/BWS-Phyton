@@ -162,7 +162,7 @@ def _allocate_payment(db: Session, payment: Payment, bill_id: UUID, association_
         bill_id=bill.id, amount_applied=payment.amount,
     ))
     remaining = balance - payment.amount
-    bill.status = "paid" if remaining == 0 else "partially_paid"
+    bill.status = "paid" if remaining == 0 else ("overdue" if bill.status == "overdue" else "partially_paid")
 
 
 @router.get("/outstanding-bills")
@@ -205,6 +205,17 @@ def record_cash_payment(
 ):
     association_id = _association_id(actor)
     _consumer_for_association(db, data.consumer_id, association_id)
+    if data.client_transaction_id:
+        existing = db.query(Payment).filter(
+            Payment.client_transaction_id == data.client_transaction_id,
+            Payment.association_id == association_id,
+        ).first()
+        if existing:
+            if existing.consumer_id != data.consumer_id or existing.amount != data.amount or existing.method != "cash":
+                raise HTTPException(409, "This payment transaction ID was already used for a different payment.")
+            return {"payment_id": str(existing.id), "status": existing.status,
+                    "method": existing.method, "amount": str(existing.amount),
+                    "recorded_by_user_id": str(existing.recorded_by_user_id)}
     payment = Payment(
         client_transaction_id=data.client_transaction_id or __import__("uuid").uuid4(),
         association_id=association_id, consumer_id=data.consumer_id,
@@ -235,6 +246,14 @@ def record_online_payment_for_verification(
     _consumer_for_association(db, data.consumer_id, association_id)
     if not data.transaction_reference.strip():
         raise HTTPException(422, "Transaction reference is required.")
+    duplicate = db.query(Payment).filter(
+        Payment.association_id == association_id,
+        Payment.method == data.method,
+        Payment.transaction_reference == data.transaction_reference.strip(),
+        Payment.status.in_(["pending", "confirmed"]),
+    ).first()
+    if duplicate:
+        raise HTTPException(409, "This transaction reference has already been submitted for this payment channel.")
     payment = Payment(
         association_id=association_id, consumer_id=data.consumer_id,
         recorded_by_user_id=actor.id, amount=data.amount,
