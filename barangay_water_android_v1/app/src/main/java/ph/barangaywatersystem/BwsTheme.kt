@@ -3,37 +3,38 @@ package ph.barangaywatersystem
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-private val ForestGreen = Color(0xFF0B2119)
-private val DeepForest = Color(0xFF123127)
-private val Mint = Color(0xFF83F5B8)
-private val SoftMint = Color(0xFFB5F8D2)
-private val TextPrimary = Color(0xFFEAF5EF)
-private val TextSecondary = Color(0xFFB7C9BF)
-private val ErrorRed = Color(0xFFFFB4AB)
+private val WaterBlue = Color(0xFF075AC8)
+private val DeepBlue = Color(0xFF06449A)
+private val LeafGreen = Color(0xFF27B84A)
+private val PaleBlue = Color(0xFFEAF4FF)
+private val PaleGreen = Color(0xFFEAF8EF)
+private val Ink = Color(0xFF10253D)
+private val MutedInk = Color(0xFF52677D)
+private val ErrorRed = Color(0xFFB3261E)
 
-private val BwsColorScheme = darkColorScheme(
-    primary = Mint,
-    onPrimary = ForestGreen,
-    primaryContainer = Color(0xFF24513D),
-    onPrimaryContainer = SoftMint,
-    secondary = SoftMint,
-    onSecondary = ForestGreen,
-    secondaryContainer = Color(0xFF284B3B),
-    onSecondaryContainer = TextPrimary,
-    background = ForestGreen,
-    onBackground = TextPrimary,
-    surface = DeepForest,
-    onSurface = TextPrimary,
-    surfaceVariant = Color(0xFF203D31),
-    onSurfaceVariant = TextSecondary,
-    outline = Color(0xFF668477),
+private val BwsColorScheme = lightColorScheme(
+    primary = WaterBlue,
+    onPrimary = Color.White,
+    primaryContainer = PaleBlue,
+    onPrimaryContainer = DeepBlue,
+    secondary = LeafGreen,
+    onSecondary = Color.White,
+    secondaryContainer = PaleGreen,
+    onSecondaryContainer = Color(0xFF14532D),
+    background = Color(0xFFF7FAFD),
+    onBackground = Ink,
+    surface = Color.White,
+    onSurface = Ink,
+    surfaceVariant = PaleBlue,
+    onSurfaceVariant = MutedInk,
+    outline = Color(0xFF9CB2C8),
     error = ErrorRed,
-    onError = Color(0xFF690005)
+    onError = Color.White
 )
 
 private val BwsShapes = Shapes(
