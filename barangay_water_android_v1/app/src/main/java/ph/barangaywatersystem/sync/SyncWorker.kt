@@ -11,10 +11,13 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import ph.barangaywatersystem.data.AppDatabase
+import ph.barangaywatersystem.data.ReadingEntity
 import ph.barangaywatersystem.data.SessionStore
 import ph.barangaywatersystem.network.ApiClient
 import ph.barangaywatersystem.network.ApiConfiguration
+import ph.barangaywatersystem.network.OfflineEditSubmission
 import ph.barangaywatersystem.network.ReadingApi
 import ph.barangaywatersystem.network.ReadingSubmission
 import ph.barangaywatersystem.network.SyncBatch
@@ -48,23 +51,10 @@ class SyncWorker(
         }
 
         return@withContext try {
+            val submissions = pending.map { row -> row.toSubmission() }
             val response = api.sync(
                 "Bearer $token",
-                SyncBatch(
-                    submissions = pending.map { row ->
-                        ReadingSubmission(
-                            client_submission_id = row.clientSubmissionId,
-                            consumer_id = row.consumerId,
-                            billing_period_id = row.billingPeriodId,
-                            previous_reading = row.previousReading,
-                            current_reading = row.currentReading,
-                            device_captured_at = row.deviceCapturedAt,
-                            device_key = row.deviceKey,
-                            device_name = row.deviceName,
-                            comment = row.comment
-                        )
-                    }
-                )
+                SyncBatch(submissions = submissions)
             )
             val resultsById = response.results.associateBy { it.client_submission_id }
             var unresolved = false
@@ -98,6 +88,32 @@ class SyncWorker(
         } catch (_: Exception) {
             Result.retry()
         }
+    }
+
+    private fun ReadingEntity.toSubmission(): ReadingSubmission {
+        val edits = JSONArray(localEditsJson)
+        val localEdits = (0 until edits.length()).map { index ->
+            val edit = edits.getJSONObject(index)
+            OfflineEditSubmission(
+                client_correction_id = edit.getString("client_correction_id"),
+                new_value = edit.getString("new_value"),
+                reason = edit.getString("reason"),
+                device_captured_at = edit.getString("device_captured_at")
+            )
+        }
+        return ReadingSubmission(
+            client_submission_id = clientSubmissionId,
+            consumer_id = consumerId,
+            billing_period_id = billingPeriodId,
+            previous_reading = previousReading,
+            current_reading = currentReading,
+            device_captured_at = deviceCapturedAt,
+            device_key = deviceKey,
+            device_name = deviceName,
+            comment = comment,
+            initial_current_reading = initialCurrentReading,
+            local_edits = localEdits
+        )
     }
 
     companion object {
