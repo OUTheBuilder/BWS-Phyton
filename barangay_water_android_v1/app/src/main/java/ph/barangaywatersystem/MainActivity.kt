@@ -175,8 +175,8 @@ private fun MeterReaderLocalScreen(
                         clientSubmissionId = UUID.randomUUID().toString(),
                         consumerId = consumerId.trim(), accountNumber = account.trim(), consumerName = "",
                         billingPeriodId = periodId.trim(), previousReading = prev.toPlainString(), currentReading = curr.toPlainString(),
-                        deviceCapturedAt = OffsetDateTime.now().toString(), deviceKey = "not-enrolled",
-                        deviceName = "Android test device"
+                        deviceCapturedAt = OffsetDateTime.now().toString(), deviceKey = sessions.deviceKey(),
+                        deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".take(80)
                     )
                     scope.launch {
                         try {
