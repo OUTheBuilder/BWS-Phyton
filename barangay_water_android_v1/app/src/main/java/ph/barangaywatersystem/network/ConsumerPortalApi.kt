@@ -4,6 +4,8 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Path
+import okhttp3.ResponseBody
 
 data class ConsumerPortalProfile(
     val consumer_id: String,
@@ -91,6 +93,12 @@ interface ConsumerPortalApi {
 
     @GET("api/v1/consumer-portal/readings")
     suspend fun readings(@Header("Authorization") bearer: String): ConsumerReadingListResponse
+
+    @GET("api/v1/consumer-portal/readings/{reading_id}/photo")
+    suspend fun meterPhoto(
+        @Header("Authorization") bearer: String,
+        @Path("reading_id") readingId: String
+    ): ResponseBody
 
     @GET("api/v1/consumer-portal/payment-accounts")
     suspend fun paymentAccounts(@Header("Authorization") bearer: String): ConsumerPaymentAccounts
