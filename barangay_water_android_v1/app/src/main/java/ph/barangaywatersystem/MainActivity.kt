@@ -360,6 +360,18 @@ private fun MeterReaderLocalScreen(
             OutlinedTextField(periodId, { periodId = it }, label = { Text("Billing period ID (or select above)") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(previous, { previous = it }, label = { Text("Previous reading") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(current, { current = it }, label = { Text("Present reading") }, modifier = Modifier.fillMaxWidth())
+            val usagePreview = run {
+                val previousValue = previous.toBigDecimalOrNull()
+                val currentValue = current.toBigDecimalOrNull()
+                if (previousValue != null && currentValue != null && previousValue >= java.math.BigDecimal.ZERO && currentValue >= previousValue) {
+                    currentValue.subtract(previousValue).stripTrailingZeros().toPlainString()
+                } else null
+            }
+            if (usagePreview != null) {
+                Text("Calculated consumption: $usagePreview", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            } else if (previous.isNotBlank() || current.isNotBlank()) {
+                Text("Enter valid readings; present reading must be at least the previous reading.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = {
                     val prev = previous.toBigDecimalOrNull()
