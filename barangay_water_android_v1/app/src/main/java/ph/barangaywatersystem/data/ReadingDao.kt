@@ -11,7 +11,7 @@ interface ReadingDao {
     @Query("SELECT * FROM reading_outbox ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<ReadingEntity>>
 
-    @Query("SELECT * FROM reading_outbox WHERE syncStatus IN ('PENDING_SYNC','RETRY') ORDER BY createdAt LIMIT 100")
+    @Query("SELECT * FROM reading_outbox WHERE syncStatus IN ('PENDING_SYNC','RETRY','WAITING_DEVICE_APPROVAL') ORDER BY createdAt LIMIT 100")
     suspend fun pendingBatch(): List<ReadingEntity>
 
     @Query("SELECT EXISTS(SELECT 1 FROM reading_outbox WHERE consumerId = :consumerId AND billingPeriodId = :periodId)")
