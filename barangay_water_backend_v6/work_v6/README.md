@@ -47,21 +47,18 @@ The permission catalog now includes `reading.correct.approve`, `reading.request`
 
 ## Setup
 
-Requires Python 3.12+, PostgreSQL, and dependencies from `requirements.txt`.
+Requires Python 3.12+, PostgreSQL, and dependencies from `requirements.txt`. For a local containerized run, Docker Compose is also supported:
 
 ```bash
-python -m venv .venv
-# Activate the environment, then:
-pip install -r requirements.txt
-pip install -r requirements-dev.txt
 cp .env.example .env
-# Edit .env: set DATABASE_URL and a strong SECRET_KEY
-alembic upgrade head
-python -m scripts.bootstrap_super_admin
-uvicorn app.main:app --reload
+# Edit .env: set POSTGRES_PASSWORD and replace SECRET_KEY with a strong random secret.
+docker compose up -d db
+docker compose build api
+docker compose run --rm api alembic upgrade head
+docker compose up -d api
 ```
 
-OpenAPI/Swagger UI is available at `/docs` while the server is running.
+The Compose API port is bound to `127.0.0.1:8000` only. OpenAPI/Swagger UI is available at `http://127.0.0.1:8000/docs`. This local stack is for development/testing; production deployment still needs managed secrets, TLS/reverse proxy, backups, monitoring, and a reviewed migration/restore process. To run without containers, create a virtual environment, install `requirements.txt`, set `DATABASE_URL` and `SECRET_KEY`, run `alembic upgrade head`, then start `uvicorn app.main:app --reload`.
 
 ### Database migration note
 
@@ -77,12 +74,13 @@ Tests require the dependencies in both requirements files. PostgreSQL-specific b
 
 ## Android offline integration
 
-This ZIP is the **backend project**, not a complete Android application. It provides the API and server-side rules. The local SQLite outbox, WorkManager retry queue, camera file retention, offline UI, and Bluetooth printing must be implemented in the Android app. See `docs/PHASE_3E_ANDROID_OFFLINE_CONTRACT.md` for the exact local storage, request payload, sync statuses, and client workflow.
+The repository includes an early Android meter-reading test app with local SQLite storage and a WorkManager sync scaffold. The Android client is not yet integrated with live authentication, device enrollment, assigned-consumer download, or the backend sync endpoint. Camera/photo retention, offline correction/conflict UI, and Bluetooth printing also remain incomplete. See `docs/PHASE_3E_ANDROID_OFFLINE_CONTRACT.md` for the server contract.
 
 ## Important limitations before production
 
 - No live database or production credentials are included.
-- No Android app source, local SQLite implementation, WorkManager service, camera upload/storage service, or Bluetooth printing code is included in this backend repository.
+- Android sync is not live: the client currently saves test readings locally and has no configured server URL/login/device enrollment flow.
+- Camera upload/storage service and Bluetooth printing are not implemented in the current Android test app.
 - Photo fields currently store a reference string only; an authenticated upload/storage service is still required.
 - Reading schedule configuration and automated bill generation are later phases.
 - Device timestamp can be altered by a rooted/modified device; the server records both captured and received timestamps and flags conflicts, but does not cryptographically attest the phone clock.
