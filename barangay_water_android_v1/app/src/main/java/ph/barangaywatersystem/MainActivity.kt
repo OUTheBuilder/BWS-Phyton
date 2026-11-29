@@ -29,6 +29,10 @@ import ph.barangaywatersystem.network.BillingPeriodRecord
 import ph.barangaywatersystem.network.OutstandingReadingsApi
 import ph.barangaywatersystem.network.OutstandingReadingConsumer
 import ph.barangaywatersystem.network.StaffProfile
+import ph.barangaywatersystem.network.StaffApi
+import ph.barangaywatersystem.network.StaffCreateRequest
+import ph.barangaywatersystem.network.AssociationRoleRecord
+import ph.barangaywatersystem.network.AssociationStaffRecord
 import ph.barangaywatersystem.sync.SyncWorker
 import org.json.JSONArray
 import org.json.JSONObject
@@ -87,6 +91,19 @@ private fun MeterReaderLocalScreen(
     var newContactNumber by remember { mutableStateOf("") }
     var creatingConsumer by remember { mutableStateOf(false) }
     var createConsumerStatus by remember { mutableStateOf("") }
+    var showStaffManagement by remember { mutableStateOf(false) }
+    var associationRoles by remember { mutableStateOf<List<AssociationRoleRecord>>(emptyList()) }
+    var associationStaff by remember { mutableStateOf<List<AssociationStaffRecord>>(emptyList()) }
+    var selectedStaffRoleId by remember { mutableStateOf("") }
+    var newStaffUsername by remember { mutableStateOf("") }
+    var newStaffPassword by remember { mutableStateOf("") }
+    var newStaffFirstName by remember { mutableStateOf("") }
+    var newStaffMiddleName by remember { mutableStateOf("") }
+    var newStaffLastName by remember { mutableStateOf("") }
+    var staffStatus by remember { mutableStateOf("") }
+    var loadingStaff by remember { mutableStateOf(false) }
+    var creatingStaff by remember { mutableStateOf(false) }
+    var staffSlip by remember { mutableStateOf("") }
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
     var loadingPeriods by remember { mutableStateOf(false) }
@@ -340,6 +357,107 @@ private fun MeterReaderLocalScreen(
                                 selectedConsumerName = "${consumer.first_name} ${consumer.last_name}".trim()
                                 consumerStatus = "Selected ${consumer.account_number}. Enter the active billing period ID and readings below."
                             }) { Text("Use for reading") }
+                        }
+                    }
+                }
+            }
+        }
+        if (profile?.account_type == "association_admin") {
+            Divider()
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    showStaffManagement = !showStaffManagement
+                    if (showStaffManagement) {
+                        loadingStaff = true
+                        staffStatus = "Loading association roles and staff…"
+                        scope.launch {
+                            try {
+                                val token = sessions.accessToken() ?: error("Session expired")
+                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                val associationId = profile?.association_id ?: error("No association assigned")
+                                associationRoles = api.listRoles("Bearer $token", associationId)
+                                associationStaff = api.listStaff("Bearer $token")
+                                if (selectedStaffRoleId.isBlank()) selectedStaffRoleId = associationRoles.firstOrNull()?.id.orEmpty()
+                                staffStatus = "Loaded ${associationRoles.size} roles and ${associationStaff.size} staff accounts."
+                            } catch (_: Exception) {
+                                staffStatus = "Could not load staff management data. Confirm staff.create permission and backend connectivity."
+                            } finally { loadingStaff = false }
+                        }
+                    }
+                }
+            ) { Text(if (showStaffManagement) "Close staff management" else "Manage association staff") }
+            if (showStaffManagement) {
+                Text("Association staff accounts", style = MaterialTheme.typography.titleMedium)
+                Text("Create individual staff logins. Each new staff member must change the temporary password at first sign-in.", style = MaterialTheme.typography.bodySmall)
+                if (loadingStaff) CircularProgressIndicator()
+                if (associationRoles.isEmpty()) {
+                    Text("No association roles are available. Create a role first before adding staff.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    Text("Select staff role", style = MaterialTheme.typography.labelLarge)
+                    associationRoles.forEach { role ->
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { selectedStaffRoleId = role.id }
+                        ) {
+                            Text(if (selectedStaffRoleId == role.id) "✓ ${role.name}" else role.name)
+                        }
+                    }
+                    OutlinedTextField(newStaffUsername, { newStaffUsername = it }, label = { Text("Staff username *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(newStaffPassword, { newStaffPassword = it }, label = { Text("Temporary password (12+ characters) *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(newStaffFirstName, { newStaffFirstName = it }, label = { Text("First name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(newStaffMiddleName, { newStaffMiddleName = it }, label = { Text("Middle name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    OutlinedTextField(newStaffLastName, { newStaffLastName = it }, label = { Text("Last name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Button(
+                        enabled = !creatingStaff && newStaffUsername.trim().length >= 4 &&
+                            newStaffPassword.length >= 12 && newStaffFirstName.isNotBlank() &&
+                            newStaffLastName.isNotBlank() && selectedStaffRoleId.isNotBlank() &&
+                            ApiConfiguration.BASE_URL.isNotBlank(),
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            creatingStaff = true
+                            staffStatus = "Creating individual staff account…"
+                            scope.launch {
+                                try {
+                                    val token = sessions.accessToken() ?: error("Session expired")
+                                    val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                    val created = api.createStaff("Bearer $token", StaffCreateRequest(
+                                        username = newStaffUsername.trim(),
+                                        temporary_password = newStaffPassword,
+                                        first_name = newStaffFirstName.trim(),
+                                        middle_name = newStaffMiddleName.trim().ifBlank { null },
+                                        last_name = newStaffLastName.trim(),
+                                        role_id = selectedStaffRoleId
+                                    ))
+                                    staffSlip = "STAFF ACCOUNT SLIP\nName: ${newStaffFirstName.trim()} ${newStaffLastName.trim()}\nUsername: ${created.username}\nTemporary password: ${newStaffPassword}\nRole: ${created.role}\n\nChange this password immediately after first sign-in."
+                                    newStaffUsername = ""; newStaffPassword = ""; newStaffFirstName = ""
+                                    newStaffMiddleName = ""; newStaffLastName = ""
+                                    associationStaff = api.listStaff("Bearer $token")
+                                    staffStatus = "Staff account created successfully. Give the account slip privately to the staff member."
+                                } catch (_: Exception) {
+                                    staffStatus = "Staff account creation failed. Check username uniqueness, role selection, required fields, staff.create permission, and connection."
+                                } finally { creatingStaff = false }
+                            }
+                        }
+                    ) { Text(if (creatingStaff) "Creating…" else "Create staff account") }
+                }
+                if (staffSlip.isNotBlank()) {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("New staff account slip", style = MaterialTheme.typography.titleSmall)
+                            Text(staffSlip, style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = { staffSlip = "" }) { Text("Hide account slip") }
+                        }
+                    }
+                }
+                if (staffStatus.isNotBlank()) Text(staffStatus, style = MaterialTheme.typography.bodySmall)
+                Text("Current staff (${associationStaff.size})", style = MaterialTheme.typography.titleSmall)
+                associationStaff.forEach { member ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("${member.first_name} ${member.last_name} · ${member.username}")
+                            Text("Role: ${member.role} · ${if (member.is_active) "Active" else "Inactive"}", style = MaterialTheme.typography.bodySmall)
+                            if (member.must_change_password) Text("Temporary password change required", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
