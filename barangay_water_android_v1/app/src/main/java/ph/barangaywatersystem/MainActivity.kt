@@ -1484,10 +1484,11 @@ private fun MeterReaderLocalScreen(
                 OutlinedButton(onClick = {
                     try {
                         val photoFile = File.createTempFile("bws_meter_", ".jpg", context.cacheDir)
-                        meterPhotoCaptureUri = FileProvider.getUriForFile(
+                        val captureUri = FileProvider.getUriForFile(
                             context, "${context.packageName}.fileprovider", photoFile
                         )
-                        meterPhotoCamera.launch(meterPhotoCaptureUri)
+                        meterPhotoCaptureUri = captureUri
+                        meterPhotoCamera.launch(captureUri)
                     } catch (_: Exception) {
                         meterPhotoStatus = "Unable to open the camera. Check camera availability and try again."
                     }
