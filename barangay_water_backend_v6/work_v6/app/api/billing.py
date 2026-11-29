@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.core.billing_rules import calculate_overdue_penalty
+from app.core.billing_service import assess_overdue_for_association
 from app.core.permissions import require_permission
 from app.db.session import get_db
 from app.models.identity import User
@@ -118,60 +118,9 @@ def assess_overdue_bills(
     db: Session = Depends(get_db),
 ):
     association_id = _association(actor)
-    settings = db.query(AssociationBillingSettings).filter(
-        AssociationBillingSettings.association_id == association_id
-    ).first()
-    if settings is None or Decimal(settings.penalty_value) <= 0:
-        return {"assessed": 0, "items": [], "message": "No positive overdue penalty is configured."}
-
-    now = datetime.now(timezone.utc)
-    rows = db.query(Bill, Consumer).join(
-        Consumer, Consumer.id == Bill.consumer_id
-    ).filter(
-        Bill.association_id == association_id,
-        Bill.status.in_(["issued", "partially_paid", "overdue"]),
-    ).order_by(Bill.due_at.asc()).all()
-    assessed = []
-    for bill, consumer in rows:
-        due_at = _as_utc(bill.due_at)
-        eligible_at = due_at + timedelta(days=settings.grace_period_days)
-        if now <= eligible_at:
-            continue
-        if db.query(BillPenalty.id).filter(
-            BillPenalty.bill_id == bill.id,
-            BillPenalty.association_id == association_id,
-            BillPenalty.penalty_type == "automatic",
-        ).first():
-            continue
-        balance_before_penalty = _bill_balance(db, bill, association_id)
-        amount = calculate_overdue_penalty(
-            balance_before_penalty, settings.penalty_type, Decimal(settings.penalty_value)
-        )
-        if amount <= 0:
-            continue
-        days_overdue = max((now.date() - due_at.date()).days - settings.grace_period_days, 0)
-        penalty = BillPenalty(
-            association_id=association_id, bill_id=bill.id, amount=amount,
-            penalty_type="automatic",
-            description=f"Automatic overdue penalty ({settings.penalty_type}: {settings.penalty_value})",
-            days_overdue=days_overdue, created_by_user_id=actor.id,
-        )
-        db.add(penalty)
-        bill.status = "overdue"
-        db.flush()
-        db.add(AuditLog(
-            association_id=association_id, actor_user_id=actor.id,
-            action="billing.overdue.penalty.assess", entity_type="bill_penalty",
-            entity_id=str(penalty.id),
-            change_summary=f"Automatic penalty {amount:.2f} assessed for consumer {consumer.account_number}; {days_overdue} days beyond grace period.",
-        ))
-        assessed.append({
-            "bill_id": str(bill.id), "penalty_id": str(penalty.id),
-            "consumer_id": str(consumer.id), "account_number": consumer.account_number,
-            "amount": str(amount), "days_overdue": days_overdue,
-        })
-    db.commit()
+    assessed = assess_overdue_for_association(db, association_id, actor.id)
     return {"assessed": len(assessed), "items": assessed}
+
 
 
 @router.post("/penalties/manual", status_code=201)
