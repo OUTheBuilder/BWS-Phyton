@@ -12,7 +12,7 @@ from app.db.session import get_db
 from app.models.identity import User
 from app.models.operations import (
     Consumer, Bill, BillingPeriod, MeterReading, ReadingSubmission,
-    Payment, PaymentAllocation, AssociationPaymentSettings, AuditLog,
+    Payment, PaymentAllocation, AssociationPaymentSettings, AssociationBillingSettings, BillPenalty, AuditLog,
 )
 
 router = APIRouter(prefix="/consumer-portal", tags=["consumer portal"])
@@ -64,7 +64,11 @@ def _bill_balance(db: Session, bill: Bill):
         PaymentAllocation.bill_id == bill.id,
         PaymentAllocation.association_id == bill.association_id,
     ).scalar() or Decimal("0.00")
-    return Decimal(bill.total_amount) - Decimal(paid), Decimal(paid)
+    penalties = db.query(func.coalesce(func.sum(BillPenalty.amount), 0)).filter(
+        BillPenalty.bill_id == bill.id,
+        BillPenalty.association_id == bill.association_id,
+    ).scalar() or Decimal("0.00")
+    return Decimal(bill.total_amount) + Decimal(penalties) - Decimal(paid), Decimal(paid), Decimal(penalties)
 
 
 @router.get("/profile")
@@ -96,11 +100,13 @@ def consumer_bills(actor: User = Depends(get_current_user), db: Session = Depend
     ).order_by(Bill.issued_at.desc()).all()
     items = []
     for bill, period in rows:
-        balance, paid = _bill_balance(db, bill)
+        balance, paid, penalties = _bill_balance(db, bill)
         items.append({
             "bill_id": str(bill.id),
             "period_code": period.period_code,
-            "total_amount": str(bill.total_amount),
+            "base_amount": str(bill.total_amount),
+            "penalty_amount": str(penalties),
+            "total_amount": str(Decimal(bill.total_amount) + penalties),
             "amount_paid": str(paid),
             "balance": str(max(balance, Decimal("0.00"))),
             "due_at": bill.due_at,
@@ -201,7 +207,7 @@ def submit_consumer_online_payment(
     ).first()
     if bill is None:
         raise HTTPException(404, "Bill not found for this consumer.")
-    balance, _ = _bill_balance(db, bill)
+    balance, _, _ = _bill_balance(db, bill)
     if balance <= 0:
         raise HTTPException(409, "This bill is already fully paid.")
     if data.amount > balance:
