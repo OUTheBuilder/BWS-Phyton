@@ -26,6 +26,8 @@ data class ReadingSubmission(
     val device_key: String,
     val device_name: String,
     val photo_reference: String? = null,
+    val photo_image_base64: String? = null,
+    val photo_content_type: String? = null,
     val comment: String? = null,
     val initial_current_reading: String? = null,
     val local_edits: List<OfflineEditSubmission> = emptyList()
