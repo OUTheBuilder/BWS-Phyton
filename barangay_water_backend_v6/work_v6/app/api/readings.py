@@ -1,8 +1,10 @@
+import base64
+import binascii
 from datetime import datetime, timezone
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy import func
@@ -19,6 +21,25 @@ from app.models.operations import (
 )
 
 router = APIRouter(tags=["meter readings and offline synchronization"])
+
+
+def _decode_meter_photo(image_base64: str, content_type: str) -> bytes:
+    if content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(422, "Meter photo must be JPEG, PNG, or WebP.")
+    try:
+        image_bytes = base64.b64decode(image_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(422, "Meter photo image data is invalid.")
+    if not 100 <= len(image_bytes) <= 5 * 1024 * 1024:
+        raise HTTPException(422, "Meter photo must be between 100 bytes and 5 MB.")
+    signatures = {
+        "image/jpeg": image_bytes.startswith(bytes.fromhex("FFD8FF")),
+        "image/png": image_bytes.startswith(bytes.fromhex("89504E470D0A1A0A")),
+        "image/webp": len(image_bytes) >= 12 and image_bytes[:4] == b"RIFF" and image_bytes[8:12] == b"WEBP",
+    }
+    if not signatures[content_type]:
+        raise HTTPException(422, "The selected file does not match its image format.")
+    return image_bytes
 
 
 def _utc(value: datetime) -> datetime:
@@ -83,6 +104,8 @@ class ReadingSubmissionIn(BaseModel):
     device_key: str = Field(min_length=8, max_length=120)
     device_name: str = Field(min_length=1, max_length=160)
     photo_reference: str | None = Field(default=None, max_length=500)
+    photo_image_base64: str | None = Field(default=None, max_length=7000000)
+    photo_content_type: str | None = Field(default=None, max_length=80)
     comment: str | None = Field(default=None, max_length=2000)
     initial_current_reading: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=3)
     local_edits: list[OfflineEditIn] = Field(default_factory=list, max_length=20)
@@ -355,13 +378,30 @@ def sync_readings(data: SyncBatchIn,
         resolution = existing_reading_resolution(bool(existing_reading), earlier_capture_candidate, has_issued_bill)
         promote_earlier_capture = resolution == "PROMOTE_EARLIER"
         needs_duplicate_review = resolution == "DUPLICATE_REVIEW"
+        photo_image = None
+        if entry.photo_image_base64:
+            if not entry.photo_content_type:
+                results.append({"client_submission_id": str(entry.client_submission_id), "status": "REJECTED",
+                                "reason": "Photo content type is required when a meter photo is attached."})
+                continue
+            try:
+                photo_image = _decode_meter_photo(entry.photo_image_base64, entry.photo_content_type)
+            except HTTPException as exc:
+                results.append({"client_submission_id": str(entry.client_submission_id), "status": "REJECTED",
+                                "reason": exc.detail})
+                continue
+        elif entry.photo_content_type:
+            results.append({"client_submission_id": str(entry.client_submission_id), "status": "REJECTED",
+                            "reason": "Photo image data is missing."})
+            continue
         submission = ReadingSubmission(
             client_submission_id=entry.client_submission_id, association_id=association_id,
             consumer_id=consumer.id, billing_period_id=period.id, meter_reader_user_id=actor.id,
             device_id=device.id, previous_reading=entry.previous_reading,
             current_reading=entry.current_reading, device_captured_at=entry.device_captured_at,
             status="DUPLICATE_REVIEW" if needs_duplicate_review else "PENDING",
-            photo_reference=entry.photo_reference, comment=entry.comment,
+            photo_reference=entry.photo_reference, photo_image=photo_image,
+            photo_content_type=entry.photo_content_type if photo_image else None, comment=entry.comment,
             initial_current_reading=entry.initial_current_reading,
             local_edit_history=[{"client_correction_id": str(e.client_correction_id),
                                  "new_value": str(e.new_value), "reason": e.reason,
@@ -481,7 +521,9 @@ def sync_readings(data: SyncBatchIn,
                     consumer_id=consumer.id, billing_period_id=period.id, meter_reader_user_id=actor.id,
                     previous_reading=entry.previous_reading, current_reading=entry.current_reading,
                     device_captured_at=entry.device_captured_at, status="DUPLICATE_REVIEW",
-                    linked_reading_id=raced.id, photo_reference=entry.photo_reference, comment=entry.comment,
+                    linked_reading_id=raced.id, photo_reference=entry.photo_reference,
+                    photo_image=photo_image, photo_content_type=entry.photo_content_type if photo_image else None,
+                    comment=entry.comment,
                     resolution_note="Concurrent submission conflict; accepted reading retained for manual review.")
                 db.add(preserved)
                 db.add(ReadingSyncEvent(association_id=association_id, actor_user_id=actor.id,
@@ -775,6 +817,34 @@ def get_reading(reading_id: UUID,
             "meter_reader_user_id": str(reading.meter_reader_user_id),
             "device_captured_at": reading.device_captured_at, "received_at": reading.received_at,
             "sync_status": reading.sync_status, "comment": reading.comment}
+
+
+@router.get("/meter-readings/{reading_id}/photo")
+def get_meter_reading_photo(
+    reading_id: UUID,
+    actor: User = Depends(require_permission("reading.view")),
+    db: Session = Depends(get_db),
+):
+    association_id = _assoc(actor)
+    reading = db.query(MeterReading).filter(
+        MeterReading.id == reading_id,
+        MeterReading.association_id == association_id,
+    ).first()
+    if reading is None:
+        raise HTTPException(404, "Meter reading not found.")
+    submission = db.query(ReadingSubmission).filter(
+        ReadingSubmission.linked_reading_id == reading.id,
+        ReadingSubmission.association_id == association_id,
+        ReadingSubmission.status == "SYNCED",
+        ReadingSubmission.photo_image.isnot(None),
+    ).order_by(ReadingSubmission.received_at.desc()).first()
+    if submission is None:
+        raise HTTPException(404, "No meter photo is stored for this reading.")
+    return Response(
+        content=submission.photo_image,
+        media_type=submission.photo_content_type or "application/octet-stream",
+        headers={"Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/meter-readings/{reading_id}/history")
