@@ -11,7 +11,7 @@ from app.core.permissions import require_permission
 from app.db.session import get_db
 from app.models.identity import User
 from app.models.organization import Association
-from app.models.operations import AssociationPaymentSettings, AuditLog, Payment, PaymentAllocation, Bill, Consumer
+from app.models.operations import AssociationPaymentSettings, AuditLog, Payment, PaymentAllocation, Bill, Consumer, BillingPeriod
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -340,6 +340,52 @@ def verify_online_payment(
     db.commit()
     return {"payment_id": str(payment.id), "status": payment.status,
             "verified_by_user_id": str(actor.id), "verified_at": payment.verified_at}
+
+
+@router.get("/{payment_id}/receipt")
+def get_payment_receipt(
+    payment_id: UUID,
+    actor: User = Depends(require_permission("payment.view")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    payment = db.query(Payment).filter(
+        Payment.id == payment_id, Payment.association_id == association_id
+    ).first()
+    if payment is None:
+        raise HTTPException(404, "Payment receipt not found.")
+    consumer = _consumer_for_association(db, payment.consumer_id, association_id)
+    association = db.query(Association).filter(Association.id == association_id).first()
+    recorder = db.query(User).filter(User.id == payment.recorded_by_user_id).first()
+    verifier = db.query(User).filter(User.id == payment.verified_by_user_id).first() if payment.verified_by_user_id else None
+    allocations = db.query(PaymentAllocation, Bill, BillingPeriod).join(
+        Bill, Bill.id == PaymentAllocation.bill_id
+    ).join(BillingPeriod, BillingPeriod.id == Bill.billing_period_id).filter(
+        PaymentAllocation.payment_id == payment.id,
+        PaymentAllocation.association_id == association_id,
+    ).all()
+    received_at = payment.received_at
+    receipt_date = received_at.strftime("%Y%m%d") if received_at else "UNDATED"
+    receipt_number = f"BWS-{receipt_date}-{str(payment.id).replace('-', '')[:8].upper()}"
+    return {
+        "receipt_number": receipt_number,
+        "association_name": association.name if association else "Water Association",
+        "consumer_name": f"{consumer.first_name} {consumer.last_name}",
+        "account_number": consumer.account_number,
+        "amount": str(payment.amount),
+        "method": payment.method,
+        "status": payment.status,
+        "transaction_reference": payment.transaction_reference,
+        "received_at": received_at,
+        "recorded_by": recorder.username if recorder else str(payment.recorded_by_user_id),
+        "verified_by": verifier.username if verifier else None,
+        "verified_at": payment.verified_at,
+        "allocations": [{
+            "period_code": period.period_code,
+            "amount_applied": str(allocation.amount_applied),
+        } for allocation, bill, period in allocations],
+        "note": payment.verification_note,
+    }
 
 
 @router.get("")
