@@ -22,6 +22,7 @@ class UserResponse(BaseModel):
     last_name: str
     account_type: str
     association_id: str | None
+    consumer_id: str | None
     must_change_password: bool
 
 @router.post("/login", response_model=TokenResponse)
@@ -38,4 +39,5 @@ def me(user: User = Depends(get_current_user)):
                         middle_name=user.middle_name, last_name=user.last_name,
                         account_type=user.account_type,
                         association_id=str(user.association_id) if user.association_id else None,
+                        consumer_id=str(user.consumer_id) if user.consumer_id else None,
                         must_change_password=user.must_change_password)
