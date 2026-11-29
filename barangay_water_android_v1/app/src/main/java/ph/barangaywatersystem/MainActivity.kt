@@ -173,6 +173,11 @@ private fun MeterReaderLocalScreen(
     var savingRolePermissions by remember { mutableStateOf(false) }
     var staffPendingDeactivation by remember { mutableStateOf<AssociationStaffRecord?>(null) }
     var deactivatingStaff by remember { mutableStateOf(false) }
+    var penaltyGraceDays by remember { mutableStateOf("0") }
+    var penaltyType by remember { mutableStateOf("flat") }
+    var penaltyValue by remember { mutableStateOf("0.00") }
+    var penaltySettingsStatus by remember { mutableStateOf("") }
+    var savingPenaltySettings by remember { mutableStateOf(false) }
     var showPaymentSettings by remember { mutableStateOf(false) }
     var gcashAccountNumber by remember { mutableStateOf("") }
     var mayaAccountNumber by remember { mutableStateOf("") }
@@ -1459,6 +1464,57 @@ private fun MeterReaderLocalScreen(
                 }
                 Text("Cash payments are recorded by the signed-in staff member. Meter readers must not record GCash or Maya transfers. Online payments remain pending until a Treasurer verifies them.", style = MaterialTheme.typography.bodySmall)
             }
+        }
+        Divider()
+        if (profile != null && profile?.association_id != null && profile?.must_change_password == false) {
+            Divider()
+            Text("Overdue penalty controls", style = MaterialTheme.typography.titleMedium)
+            OutlinedButton(
+                enabled = !savingPenaltySettings && ApiConfiguration.BASE_URL.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    scope.launch {
+                        try {
+                            val token = sessions.accessToken() ?: error("Session expired")
+                            val settings = ApiClient.create(ApiConfiguration.BASE_URL).create(ph.barangaywatersystem.network.BillingApi::class.java).getPenaltySettings("Bearer $token")
+                            penaltyGraceDays = settings.grace_period_days.toString()
+                            penaltyType = settings.penalty_type
+                            penaltyValue = settings.penalty_value
+                            penaltySettingsStatus = "Loaded association penalty rules."
+                        } catch (_: Exception) {
+                            penaltySettingsStatus = "Could not load rules. Check billing.view permission and backend connection."
+                        }
+                    }
+                }
+            ) { Text("Load penalty settings") }
+            OutlinedTextField(penaltyGraceDays, { penaltyGraceDays = it }, label = { Text("Grace period (days)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = penaltyType == "flat", onClick = { penaltyType = "flat" }, label = { Text("Flat PHP") })
+                FilterChip(selected = penaltyType == "percentage", onClick = { penaltyType = "percentage" }, label = { Text("Percentage") })
+            }
+            OutlinedTextField(penaltyValue, { penaltyValue = it }, label = { Text(if (penaltyType == "flat") "Penalty amount (PHP)" else "Penalty percentage (0–100)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+            Button(
+                enabled = !savingPenaltySettings && penaltyGraceDays.toIntOrNull()?.let { it in 0..365 } == true &&
+                    penaltyValue.toBigDecimalOrNull()?.let { it >= java.math.BigDecimal.ZERO && (penaltyType != "percentage" || it <= java.math.BigDecimal("100")) } == true &&
+                    ApiConfiguration.BASE_URL.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    savingPenaltySettings = true
+                    scope.launch {
+                        try {
+                            val token = sessions.accessToken() ?: error("Session expired")
+                            ApiClient.create(ApiConfiguration.BASE_URL).create(ph.barangaywatersystem.network.BillingApi::class.java)
+                                .updatePenaltySettings("Bearer $token", ph.barangaywatersystem.network.BillingPenaltySettingsUpdate(
+                                    penaltyGraceDays.toInt(), penaltyType, penaltyValue.toBigDecimal().toPlainString()
+                                ))
+                            penaltySettingsStatus = "Penalty settings saved."
+                        } catch (_: Exception) {
+                            penaltySettingsStatus = "Save failed. Check billing.configure permission and valid values."
+                        } finally { savingPenaltySettings = false }
+                    }
+                }
+            ) { Text(if (savingPenaltySettings) "Saving…" else "Save penalty settings") }
+            if (penaltySettingsStatus.isNotBlank()) Text(penaltySettingsStatus, style = MaterialTheme.typography.bodySmall)
         }
         Divider()
         Text("Billing period", style = MaterialTheme.typography.titleMedium)
