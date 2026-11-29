@@ -382,7 +382,7 @@ private fun MeterReaderLocalScreen(
                                 val token = sessions.accessToken() ?: error("Session expired")
                                 val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
                                 val associationId = profile?.association_id ?: error("No association assigned")
-                                associationRoles = api.listRoles("Bearer $token", associationId)
+                                associationRoles = api.listRoles("Bearer $token", associationId).filter { it.name != "Association Admin" }
                                 associationStaff = api.listStaff("Bearer $token")
                                 if (selectedStaffRoleId.isBlank()) selectedStaffRoleId = associationRoles.firstOrNull()?.id.orEmpty()
                                 staffStatus = "Loaded ${associationRoles.size} roles and ${associationStaff.size} staff accounts."
