@@ -444,13 +444,19 @@ private fun MeterReaderLocalScreen(
                                 val token = sessions.accessToken() ?: error("Session expired")
                                 val associationId = profile?.association_id ?: error("No association assigned")
                                 val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
-                                val createdRole = api.createRole("Bearer $token", associationId, AssociationRoleCreateRequest(newRoleName.trim()))
+                                val requestedRoleName = newRoleName.trim()
+                                val createdRole = api.createRole("Bearer $token", associationId, AssociationRoleCreateRequest(requestedRoleName))
                                 associationRoles = api.listRoles("Bearer $token", associationId).filter { it.name != "Association Admin" }
                                 selectedStaffRoleId = createdRole.id
                                 permissionCatalog = api.permissionCatalog("Bearer $token")
-                                selectedRolePermissions = emptySet()
+                                selectedRolePermissions = if (requestedRoleName.equals("Treasurer", ignoreCase = true)) {
+                                    setOf("consumer.view", "billing.view", "payment.view", "payment.record",
+                                        "payment.verify", "payment.settings.manage", "audit.view")
+                                } else emptySet()
                                 newRoleName = ""
-                                staffStatus = "Created role ${createdRole.name}. Assign its permissions below before assigning staff."
+                                staffStatus = if (requestedRoleName.equals("Treasurer", ignoreCase = true)) {
+                                    "Created Treasurer role with recommended payment permissions preselected. Review and save the permissions below."
+                                } else "Created role ${createdRole.name}. Assign its permissions below before assigning staff."
                             } catch (_: Exception) {
                                 staffStatus = "Could not create role. Check for duplicate role names and association admin access."
                             } finally { creatingRole = false }
