@@ -21,6 +21,8 @@ import ph.barangaywatersystem.network.ApiConfiguration
 import ph.barangaywatersystem.network.DeviceEnrollRequest
 import ph.barangaywatersystem.network.PasswordChangeRequest
 import ph.barangaywatersystem.network.AuthApi
+import ph.barangaywatersystem.network.ConsumerApi
+import ph.barangaywatersystem.network.ConsumerRecord
 import ph.barangaywatersystem.network.StaffProfile
 import ph.barangaywatersystem.sync.SyncWorker
 import java.time.OffsetDateTime
@@ -63,6 +65,9 @@ private fun MeterReaderLocalScreen(
     var confirmPassword by remember { mutableStateOf("") }
     var passwordStatus by remember { mutableStateOf("") }
     var changingPassword by remember { mutableStateOf(false) }
+    var consumers by remember { mutableStateOf<List<ConsumerRecord>>(emptyList()) }
+    var consumerStatus by remember { mutableStateOf("") }
+    var loadingConsumers by remember { mutableStateOf(false) }
 
     var account by remember { mutableStateOf("") }
     var consumerId by remember { mutableStateOf("") }
@@ -199,6 +204,40 @@ private fun MeterReaderLocalScreen(
             }) { Text("Sign out") }
         }
 
+        Divider()
+        Text("Association consumers", style = MaterialTheme.typography.titleMedium)
+        Button(
+            enabled = profile != null && profile?.must_change_password == false && !loadingConsumers && ApiConfiguration.BASE_URL.isNotBlank(),
+            onClick = {
+                loadingConsumers = true
+                consumerStatus = "Loading consumers…"
+                scope.launch {
+                    try {
+                        val token = sessions.accessToken() ?: error("Session expired")
+                        val result = ApiClient.create(ApiConfiguration.BASE_URL).create(ConsumerApi::class.java)
+                            .listConsumers("Bearer $token", limit = 100)
+                        consumers = result.items
+                        consumerStatus = "Loaded ${result.items.size} consumer records from your association."
+                    } catch (_: Exception) {
+                        consumerStatus = "Could not load consumer records. Confirm your account has consumer.view permission and the backend is reachable."
+                    } finally { loadingConsumers = false }
+                }
+            }
+        ) { Text(if (loadingConsumers) "Loading…" else "Load assigned association consumers") }
+        if (consumerStatus.isNotBlank()) Text(consumerStatus, style = MaterialTheme.typography.bodySmall)
+        if (consumers.isNotEmpty()) {
+            LazyColumn(Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(consumers) { consumer ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp)) {
+                            Text("${consumer.account_number} · ${consumer.first_name} ${consumer.last_name}")
+                            Text(consumer.address, style = MaterialTheme.typography.bodySmall)
+                            Text("ID: ${consumer.id} · ${consumer.status}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
         Divider()
         Text("Local sample entry", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(account, { account = it }, label = { Text("Test account number") }, modifier = Modifier.fillMaxWidth())
