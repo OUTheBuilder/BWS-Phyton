@@ -280,6 +280,7 @@ private fun MeterReaderLocalScreen(
         } else {
             Text("Signed in: ${profile?.first_name} ${profile?.last_name} · ${profile?.account_type}")
             Text("Association: ${profile?.association_id ?: "Not assigned"}")
+            if (profile?.account_type != "consumer") {
             Button(
                 enabled = !enrolling && !profile!!.must_change_password && ApiConfiguration.BASE_URL.isNotBlank(),
                 onClick = {
@@ -306,6 +307,7 @@ private fun MeterReaderLocalScreen(
                 }
             ) { Text(if (enrolling) "Requesting enrollment…" else "Request this phone as a reading device") }
             if (deviceStatus.isNotBlank()) Text(deviceStatus, style = MaterialTheme.typography.bodySmall)
+            }
             if (profile?.must_change_password == true) {
                 Text("Change temporary password", style = MaterialTheme.typography.titleMedium)
                 OutlinedTextField(currentPassword, { currentPassword = it }, label = { Text("Current / temporary password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
