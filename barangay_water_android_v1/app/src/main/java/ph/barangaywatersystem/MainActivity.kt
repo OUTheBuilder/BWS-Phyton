@@ -65,6 +65,20 @@ private fun MeterReaderLocalScreen(
     val scope = rememberCoroutineScope()
     val readings by dao.observeAll().collectAsState(initial = emptyList())
 
+    LaunchedEffect(sessions) {
+        val savedToken = sessions.accessToken()
+        if (savedToken != null && profile == null) {
+            try {
+                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(AuthApi::class.java)
+                profile = api.me("Bearer $savedToken")
+                loginMessage = "Restored protected staff session."
+            } catch (_: Exception) {
+                sessions.clear()
+                loginMessage = "Saved session expired or could not be verified. Please sign in again."
+            }
+        }
+    }
+
     Column(
         Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -184,7 +198,7 @@ private fun MeterReaderLocalScreen(
                                 message = "A local reading already exists for this consumer and billing period. Review the saved record instead of creating a duplicate."
                             } else {
                                 dao.insert(row)
-                                if (profile != null) { onQueueSync(); message = "Saved locally and queued for server sync. Check the row status below for the confirmed result." } else { message = "Saved on this phone only. Sign in and authorize this device before syncing." }
+                                if (profile != null && profile?.must_change_password == false) { onQueueSync(); message = "Saved locally and queued for server sync. Check the row status below for the confirmed result." } else { message = "Saved locally. Sign in and complete any required account setup before syncing." }
                                 account = ""; consumerId = ""; periodId = ""; previous = ""; current = ""
                             }
                         } catch (e: Exception) {
