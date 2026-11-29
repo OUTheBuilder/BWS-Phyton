@@ -35,3 +35,10 @@ jobs:
           python -m pip install -r requirements.txt -r requirements-dev.txt httpx
       - name: Run backend tests
         run: python -m pytest -q
+      - name: Validate Compose configuration
+        run: |
+          cp .env.example .env
+          sed -i 's/REPLACE_WITH_A_LOCAL_PASSWORD/ci-local-password/; s/REPLACE_WITH_A_LONG_RANDOM_SECRET_BEFORE_DEPLOYMENT/ci-only-not-a-production-secret/' .env
+          docker compose config --quiet
+      - name: Build backend image
+        run: docker build --tag bws-backend-ci .
