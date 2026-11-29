@@ -132,6 +132,8 @@ def create_consumer(data: ConsumerCreate,
         Consumer.account_number == data.account_number
     ).first():
         raise HTTPException(409, "That account number is already used in your association.")
+    if not data.selfie_image_base64 or not data.selfie_content_type:
+        raise HTTPException(422, "A consumer selfie is required during registration.")
     payload = data.model_dump(exclude={"selfie_image_base64", "selfie_content_type"})
     item = Consumer(association_id=association_id, **payload)
     if data.selfie_image_base64:
