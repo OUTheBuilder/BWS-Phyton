@@ -8,6 +8,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.billing_service import assess_overdue_for_association
+from app.core.billing_rules import remaining_bill_balance
 from app.core.permissions import require_permission
 from app.db.session import get_db
 from app.models.identity import User
@@ -52,8 +53,11 @@ def _bill_paid(db: Session, bill_id: UUID, association_id) -> Decimal:
 
 
 def _bill_balance(db: Session, bill: Bill, association_id) -> Decimal:
-    total = Decimal(bill.total_amount) + Decimal(_bill_penalty_total(db, bill.id, association_id))
-    return max(total - Decimal(_bill_paid(db, bill.id, association_id)), Decimal("0.00"))
+    return remaining_bill_balance(
+        Decimal(bill.total_amount),
+        _bill_penalty_total(db, bill.id, association_id),
+        _bill_paid(db, bill.id, association_id),
+    )
 
 
 def _as_utc(value: datetime) -> datetime:
