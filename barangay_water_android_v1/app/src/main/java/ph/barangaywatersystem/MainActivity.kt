@@ -23,6 +23,7 @@ import ph.barangaywatersystem.network.PasswordChangeRequest
 import ph.barangaywatersystem.network.AuthApi
 import ph.barangaywatersystem.network.ConsumerApi
 import ph.barangaywatersystem.network.ConsumerRecord
+import ph.barangaywatersystem.network.ConsumerCreateRequest
 import ph.barangaywatersystem.network.BillingPeriodApi
 import ph.barangaywatersystem.network.BillingPeriodRecord
 import ph.barangaywatersystem.network.OutstandingReadingsApi
@@ -76,6 +77,16 @@ private fun MeterReaderLocalScreen(
     var consumerSearch by remember { mutableStateOf("") }
     var sortConsumersByAccount by remember { mutableStateOf(false) }
     var loadingConsumers by remember { mutableStateOf(false) }
+    var showConsumerRegistration by remember { mutableStateOf(false) }
+    var newAccountNumber by remember { mutableStateOf("") }
+    var newFirstName by remember { mutableStateOf("") }
+    var newMiddleName by remember { mutableStateOf("") }
+    var newLastName by remember { mutableStateOf("") }
+    var newAddress by remember { mutableStateOf("") }
+    var newSitioPurok by remember { mutableStateOf("") }
+    var newContactNumber by remember { mutableStateOf("") }
+    var creatingConsumer by remember { mutableStateOf(false) }
+    var createConsumerStatus by remember { mutableStateOf("") }
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
     var loadingPeriods by remember { mutableStateOf(false) }
@@ -225,6 +236,53 @@ private fun MeterReaderLocalScreen(
         }
 
         Divider()
+        if (profile != null && profile?.must_change_password == false) {
+            OutlinedButton(
+                onClick = { showConsumerRegistration = !showConsumerRegistration },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (showConsumerRegistration) "Close consumer registration" else "Register a consumer account") }
+            if (showConsumerRegistration) {
+                Text("New consumer registration", style = MaterialTheme.typography.titleMedium)
+                Text("Creates a record inside your signed-in association. The backend checks consumer.manage permission.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(newAccountNumber, { newAccountNumber = it }, label = { Text("Account number *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(newFirstName, { newFirstName = it }, label = { Text("First name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(newMiddleName, { newMiddleName = it }, label = { Text("Middle name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(newLastName, { newLastName = it }, label = { Text("Last name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(newAddress, { newAddress = it }, label = { Text("Full address *") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(newSitioPurok, { newSitioPurok = it }, label = { Text("Sitio / Purok") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedTextField(newContactNumber, { newContactNumber = it }, label = { Text("Contact number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                Button(
+                    enabled = !creatingConsumer && newAccountNumber.isNotBlank() &&
+                        newFirstName.isNotBlank() && newLastName.isNotBlank() && newAddress.isNotBlank(),
+                    onClick = {
+                        creatingConsumer = true
+                        createConsumerStatus = "Creating consumer account…"
+                        scope.launch {
+                            try {
+                                val token = sessions.accessToken() ?: error("Session expired")
+                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(ConsumerApi::class.java)
+                                val created = api.createConsumer("Bearer $token", ConsumerCreateRequest(
+                                    account_number = newAccountNumber.trim(),
+                                    first_name = newFirstName.trim(),
+                                    middle_name = newMiddleName.trim().ifBlank { null },
+                                    last_name = newLastName.trim(),
+                                    address = newAddress.trim(),
+                                    sitio_purok = newSitioPurok.trim().ifBlank { null },
+                                    contact_number = newContactNumber.trim().ifBlank { null }
+                                ))
+                                consumers = api.listConsumers("Bearer $token", limit = 100).items
+                                newAccountNumber = ""; newFirstName = ""; newMiddleName = ""
+                                newLastName = ""; newAddress = ""; newSitioPurok = ""; newContactNumber = ""
+                                createConsumerStatus = "Created ${created.account_number} successfully in this association."
+                            } catch (e: Exception) {
+                                createConsumerStatus = "Could not create account. Check required fields, duplicate account number, backend connection, and consumer.manage permission."
+                            } finally { creatingConsumer = false }
+                        }
+                    }
+                ) { Text(if (creatingConsumer) "Creating…" else "Create consumer account") }
+                if (createConsumerStatus.isNotBlank()) Text(createConsumerStatus, style = MaterialTheme.typography.bodySmall)
+            }
+        }
         Text("Association consumers", style = MaterialTheme.typography.titleMedium)
         Button(
             enabled = profile != null && profile?.must_change_password == false && !loadingConsumers && ApiConfiguration.BASE_URL.isNotBlank(),
