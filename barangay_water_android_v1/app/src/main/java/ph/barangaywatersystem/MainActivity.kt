@@ -7,6 +7,9 @@ import java.io.ByteArrayOutputStream
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
+import android.net.Uri
+import java.io.File
+import androidx.core.content.FileProvider
 import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -119,6 +122,7 @@ private fun MeterReaderLocalScreen(
     var newSitioPurok by remember { mutableStateOf("") }
     var newContactNumber by remember { mutableStateOf("") }
     var newShowMeterPhoto by remember { mutableStateOf(false) }
+    var meterPhotoCaptureUri by remember { mutableStateOf<Uri?>(null) }
     var newSelfieBase64 by remember { mutableStateOf<String?>(null) }
     var newSelfieContentType by remember { mutableStateOf<String?>(null) }
     var newSelfieStatus by remember { mutableStateOf("A consumer selfie is required before issuing login credentials.") }
@@ -269,27 +273,29 @@ private fun MeterReaderLocalScreen(
         }
     }
     val meterPhotoCamera = rememberLauncherForActivityResult(
-        ActivityResultContracts.TakePicturePreview()
-    ) { bitmap ->
-        if (bitmap != null) {
+        ActivityResultContracts.TakePicture()
+    ) { saved ->
+        val uri = meterPhotoCaptureUri
+        if (saved && uri != null) {
             try {
-                val output = ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)
-                val bytes = output.toByteArray()
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Unable to read captured photo.")
                 if (bytes.size !in 100..(5 * 1024 * 1024)) {
                     meterPhotoBase64 = null
                     meterPhotoContentType = null
-                    meterPhotoStatus = "Captured photo must be between 100 bytes and 5 MB."
+                    meterPhotoStatus = "Captured photo must be between 100 bytes and 5 MB. Choose a smaller image."
                 } else {
                     meterPhotoBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                     meterPhotoContentType = "image/jpeg"
-                    meterPhotoStatus = "Meter photo captured (${bytes.size / 1024} KB). It will sync with this reading."
+                    meterPhotoStatus = "Full-resolution meter photo captured (${bytes.size / 1024} KB). It will sync with this reading."
                 }
             } catch (_: Exception) {
                 meterPhotoBase64 = null
                 meterPhotoContentType = null
                 meterPhotoStatus = "Could not process the captured meter photo."
             }
+        } else {
+            meterPhotoStatus = "Camera capture was cancelled."
         }
     }
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
@@ -1475,7 +1481,17 @@ private fun MeterReaderLocalScreen(
             OutlinedTextField(previous, { previous = it }, label = { Text("Previous reading") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(current, { current = it }, label = { Text("Present reading") }, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { meterPhotoCamera.launch(null) }, modifier = Modifier.weight(1f)) {
+                OutlinedButton(onClick = {
+                    try {
+                        val photoFile = File.createTempFile("bws_meter_", ".jpg", context.cacheDir)
+                        meterPhotoCaptureUri = FileProvider.getUriForFile(
+                            context, "${context.packageName}.fileprovider", photoFile
+                        )
+                        meterPhotoCamera.launch(meterPhotoCaptureUri)
+                    } catch (_: Exception) {
+                        meterPhotoStatus = "Unable to open the camera. Check camera availability and try again."
+                    }
+                }, modifier = Modifier.weight(1f)) {
                     Text("Take photo")
                 }
                 OutlinedButton(onClick = { meterPhotoPicker.launch("image/*") }, modifier = Modifier.weight(1f)) {
