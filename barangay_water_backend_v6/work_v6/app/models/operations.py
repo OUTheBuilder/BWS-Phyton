@@ -193,6 +193,8 @@ class ReadingSubmission(Base):
     initial_current_reading: Mapped[Decimal | None] = mapped_column(Numeric(14, 3))
     local_edit_history: Mapped[list | None] = mapped_column(JSON)
     photo_reference: Mapped[str | None] = mapped_column(String(500))
+    photo_image: Mapped[bytes | None] = mapped_column(LargeBinary)
+    photo_content_type: Mapped[str | None] = mapped_column(String(80))
     comment: Mapped[str | None] = mapped_column(Text)
     resolution_note: Mapped[str | None] = mapped_column(Text)
 
