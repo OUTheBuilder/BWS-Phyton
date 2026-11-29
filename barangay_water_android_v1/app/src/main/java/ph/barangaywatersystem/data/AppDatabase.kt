@@ -1,6 +1,7 @@
 package ph.barangaywatersystem.data
 import android.content.Context
 import androidx.room.*
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 @Database(entities=[ReadingEntity::class],version=2,exportSchema=false)
 abstract class AppDatabase:RoomDatabase(){ abstract fun readingDao():ReadingDao
