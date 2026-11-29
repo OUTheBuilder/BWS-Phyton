@@ -1,9 +1,11 @@
-from datetime import datetime
+import base64
+import binascii
+from datetime import datetime, timezone
 import secrets
 from decimal import Decimal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -26,6 +28,13 @@ class ConsumerCreate(BaseModel):
     sitio_purok: str | None = Field(default=None, max_length=160)
     contact_number: str | None = Field(default=None, max_length=40)
     show_meter_photo: bool = False
+    selfie_image_base64: str | None = Field(default=None, max_length=7000000)
+    selfie_content_type: str | None = Field(default=None, max_length=80)
+
+
+class ConsumerSelfieUpload(BaseModel):
+    image_base64: str = Field(min_length=100, max_length=7000000)
+    content_type: str = Field(pattern=r"^image/(jpeg|png|webp)$")
 
 
 class ConsumerAccountCreate(BaseModel):
@@ -103,7 +112,21 @@ def create_consumer(data: ConsumerCreate,
         Consumer.account_number == data.account_number
     ).first():
         raise HTTPException(409, "That account number is already used in your association.")
-    item = Consumer(association_id=association_id, **data.model_dump())
+    payload = data.model_dump(exclude={"selfie_image_base64", "selfie_content_type"})
+    item = Consumer(association_id=association_id, **payload)
+    if data.selfie_image_base64:
+        if data.selfie_content_type not in {"image/jpeg", "image/png", "image/webp"}:
+            raise HTTPException(422, "Selfie must be JPEG, PNG, or WebP.")
+        try:
+            image_bytes = base64.b64decode(data.selfie_image_base64, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(422, "Selfie image data is invalid.")
+        if not 100 <= len(image_bytes) <= 5 * 1024 * 1024:
+            raise HTTPException(422, "Selfie image must be between 100 bytes and 5 MB.")
+        item.selfie_image = image_bytes
+        item.selfie_content_type = data.selfie_content_type
+        item.selfie_uploaded_by_user_id = actor.id
+        item.selfie_uploaded_at = datetime.now(timezone.utc)
     db.add(item)
     db.flush()
     _audit(db, actor, association_id, "consumer.create", "consumer", item.id,
@@ -123,6 +146,8 @@ def create_consumer_login_account(
     association_id = _association_id(actor)
     consumer = _consumer_in_scope(db, consumer_id, association_id)
     existing_account = db.query(User).filter(User.consumer_id == consumer.id).first()
+    if consumer.selfie_image is None:
+        raise HTTPException(409, "Upload the required consumer selfie before creating the login account.")
     if existing_account:
         raise HTTPException(409, "This consumer already has a login account.")
     username = (data.username or consumer.account_number).strip()
@@ -270,3 +295,54 @@ def replace_meter(consumer_id: UUID, data: MeterReplacement,
     return {"old_meter_id": str(old.id), "old_final_reading": str(data.final_old_reading),
             "new_meter_id": str(new_meter.id), "new_initial_reading": str(new_meter.initial_reading),
             "replaced_at": data.replaced_at, "reason": data.reason}
+
+
+
+@router.put("/consumers/{consumer_id}/selfie")
+def upload_consumer_selfie(
+    consumer_id: UUID,
+    data: ConsumerSelfieUpload,
+    actor: User = Depends(require_permission("consumer.manage")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    consumer = _consumer_in_scope(db, consumer_id, association_id)
+    try:
+        image_bytes = base64.b64decode(data.image_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(422, "Selfie image data is invalid.")
+    if not 100 <= len(image_bytes) <= 5 * 1024 * 1024:
+        raise HTTPException(422, "Selfie image must be between 100 bytes and 5 MB.")
+    if data.content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(422, "Selfie must be JPEG, PNG, or WebP.")
+    consumer.selfie_image = image_bytes
+    consumer.selfie_content_type = data.content_type
+    consumer.selfie_uploaded_by_user_id = actor.id
+    consumer.selfie_uploaded_at = datetime.now(timezone.utc)
+    _audit(db, actor, association_id, "consumer.selfie.upload", "consumer", consumer.id,
+           f"Uploaded or replaced required consumer selfie for account {consumer.account_number}.")
+    db.commit()
+    return {
+        "consumer_id": str(consumer.id),
+        "has_selfie": True,
+        "content_type": consumer.selfie_content_type,
+        "uploaded_at": consumer.selfie_uploaded_at,
+        "uploaded_by_user_id": str(actor.id),
+    }
+
+
+@router.get("/consumers/{consumer_id}/selfie")
+def get_consumer_selfie(
+    consumer_id: UUID,
+    actor: User = Depends(require_permission("consumer.view")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    consumer = _consumer_in_scope(db, consumer_id, association_id)
+    if not consumer.selfie_image or not consumer.selfie_content_type:
+        raise HTTPException(404, "No consumer selfie has been uploaded.")
+    return Response(
+        content=consumer.selfie_image,
+        media_type=consumer.selfie_content_type,
+        headers={"Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff"},
+    )
