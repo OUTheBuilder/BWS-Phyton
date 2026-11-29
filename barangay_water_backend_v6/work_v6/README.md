@@ -1,0 +1,96 @@
+# Barangay Water System Backend – v0.6
+
+Development backend scaffold. **Not production-ready.** This release adds the Phase 3E server-side meter-reading, offline synchronization, correction approval, device authorization, and reading-request foundations on top of v0.5.
+
+## Phase 3E features
+
+- Association-scoped meter-reading APIs for outstanding and completed readings.
+- Explicit consumer assignments for meter readers; assignment creation is restricted to association staff with `consumer.manage`.
+- Per-user Android device enrollment. New devices start as `pending`; authorized association staff can activate or revoke them.
+- Batch sync endpoint with stable client UUID idempotency keys, per-item results, server receive timestamps, and retained submission records.
+- One accepted meter reading per consumer and billing period remains enforced by the existing unique database constraint.
+- Competing submissions are preserved for review. An earlier device-captured submission can be promoted with an audit event only if a bill has not yet been issued; after bill issuance the conflict requires manual review. Device time is not cryptographic proof.
+- Reading correction history with old/new values, reason, edit number, requester, approver, device-captured timestamp, and server timestamps.
+- Offline edit history can be included with the initial reading submission; first three edits apply automatically unless the reader has already moved on, and later edits wait for approval.
+- First three corrections may be applied without separate approval. Fourth and later corrections require `reading.correct.approve` permission.
+- The server detects a later reading by the same meter reader and requires approval when a previous reading is corrected after the reader has moved on.
+- Treasurer reading requests, visible to assigned readers when a specific consumer is targeted; consumer-specific requests close when the reading is accepted.
+- Audit events for accepted readings, conflicts, correction requests/decisions, device authorization/revocation, assignments, and reading requests.
+
+## New API routes
+
+All routes are under `/api/v1` and require a Bearer access token.
+
+| Method | Route | Permission | Purpose |
+|---|---|---|---|
+| POST | `/reading-devices/enroll` | `reading.record` | Enroll this user's device (pending approval) |
+| GET | `/reading-devices` | `devices.manage` | List association devices |
+| POST | `/reading-devices/{device_id}/authorize` | `devices.manage` | Authorize device |
+| POST | `/reading-devices/{device_id}/revoke` | `devices.manage` | Revoke device |
+| POST | `/meter-readers/{reader_user_id}/assignments?consumer_id=...` | `consumer.manage` | Assign a consumer to a reader |
+| DELETE | `/meter-readers/{reader_user_id}/assignments/{consumer_id}` | `consumer.manage` | Remove a reader assignment |
+| GET | `/meter-readings/outstanding?billing_period_id=...` | `reading.view` | List assigned consumers without a reading |
+| GET | `/meter-readings/completed?billing_period_id=...` | `reading.view` | List assigned completed readings and reader identity |
+| POST | `/meter-readings/sync` | `reading.record` | Submit batch of offline/online readings |
+| GET | `/meter-readings/sync/status` | `reading.view` | View this reader's recent sync results |
+| GET | `/meter-readings/conflicts` | `reading.view` | List duplicate/conflicting submissions for review |
+| POST | `/reading-submissions/{submission_id}/resolve?decision=retain_existing` | `reading.correct.approve` | Retain accepted reading or accept an unbilled candidate |
+| GET | `/meter-readings/{reading_id}` | `reading.view` | View one reading |
+| POST | `/meter-readings/{reading_id}/corrections` | `reading.correct` | Correct or request correction |
+| GET | `/reading-corrections/pending` | `reading.correct.approve` | List pending correction approvals |
+| POST | `/reading-corrections/{correction_id}/decision?approve=true` | `reading.correct.approve` | Approve/reject correction |
+| GET | `/meter-readings/{reading_id}/history` | `reading.view` | View reading correction history |
+| POST | `/reading-requests` | `reading.request` | Treasurer/staff creates reading request |
+| GET | `/reading-requests` | `reading.view` | View open requests relevant to assigned consumers |
+
+The permission catalog now includes `reading.correct.approve`, `reading.request`, and `reading.access_all`. Association Admins must grant these permissions to the appropriate staff roles. `reading.access_all` is optional; without it, readers see and submit readings only for explicitly assigned consumers.
+
+## Setup
+
+Requires Python 3.12+, PostgreSQL, and dependencies from `requirements.txt`.
+
+```bash
+python -m venv .venv
+# Activate the environment, then:
+pip install -r requirements.txt
+pip install -r requirements-dev.txt
+cp .env.example .env
+# Edit .env: set DATABASE_URL and a strong SECRET_KEY
+alembic upgrade head
+python -m scripts.bootstrap_super_admin
+uvicorn app.main:app --reload
+```
+
+OpenAPI/Swagger UI is available at `/docs` while the server is running.
+
+### Database migration note
+
+The v0.5 archive did not include a versioned Alembic migration. The v0.6 migration uses SQLAlchemy metadata `create_all(checkfirst=True)` to create missing tables on a clean development database and add missing Phase 3E tables to a database that already has the v0.5 schema. Review this migration against a database backup before using it with existing data. Do not downgrade a production database without a separately reviewed backup/restore plan.
+
+## Tests
+
+```bash
+pytest -q
+```
+
+Tests require the dependencies in both requirements files. PostgreSQL-specific behavior (including concurrency and tenant isolation under simultaneous requests) must also be integration-tested against PostgreSQL; SQLite is not a substitute for production database validation.
+
+## Android offline integration
+
+This ZIP is the **backend project**, not a complete Android application. It provides the API and server-side rules. The local SQLite outbox, WorkManager retry queue, camera file retention, offline UI, and Bluetooth printing must be implemented in the Android app. See `docs/PHASE_3E_ANDROID_OFFLINE_CONTRACT.md` for the exact local storage, request payload, sync statuses, and client workflow.
+
+## Important limitations before production
+
+- No live database or production credentials are included.
+- No Android app source, local SQLite implementation, WorkManager service, camera upload/storage service, or Bluetooth printing code is included in this backend repository.
+- Photo fields currently store a reference string only; an authenticated upload/storage service is still required.
+- Reading schedule configuration and automated bill generation are later phases.
+- Device timestamp can be altered by a rooted/modified device; the server records both captured and received timestamps and flags conflicts, but does not cryptographically attest the phone clock.
+- Device and assignment management should be integrated with the Android staff UI.
+- Add PostgreSQL concurrency integration tests, login throttling, refresh-token revocation, database row-level security, immutable audit protections, TLS, secret management, backup/restore drills, and independent security review before deployment.
+- The API currently assumes the role permissions have been provisioned in the database and granted by an Association Admin.
+
+## Version history
+
+- v0.5: Association-scoped consumer and water-meter foundation.
+- v0.6: Phase 3E server-side reading sync, duplicate/conflict handling, corrections, device authorization, assignments, and Treasurer reading requests.

@@ -1,0 +1,173 @@
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.db.base import Base
+from app.models.organization import Barangay, Association
+from app.models.identity import User
+from app.models.operations import (
+    Consumer, BillingPeriod, ReadingDevice, ReaderConsumerAssignment,
+    MeterReading, ReadingCorrection, ReadingSubmission,
+)
+from app.api.readings import (
+    OfflineEditIn, ReadingSubmissionIn, SyncBatchIn, SyncCorrectionIn, sync_readings,
+    decide_correction, resolve_reading_conflict,
+)
+
+
+@pytest.fixture()
+def reading_env():
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    Session = sessionmaker(bind=engine, autoflush=False)
+    db = Session()
+    now = datetime.now(timezone.utc)
+    barangay = Barangay(name="Test Barangay", municipality="Test City", province="Test Province")
+    db.add(barangay)
+    db.flush()
+    association = Association(barangay_id=barangay.id, name="Test Association")
+    db.add(association)
+    db.flush()
+    reader = User(barangay_id=barangay.id, association_id=association.id,
+                  username="reader-test", password_hash="not-used", first_name="Test", last_name="Reader")
+    db.add(reader)
+    db.flush()
+    consumer = Consumer(association_id=association.id, account_number="T-001",
+                        first_name="Ari", last_name="Test", address="Test address")
+    db.add(consumer)
+    db.flush()
+    period = BillingPeriod(association_id=association.id, period_code="TEST-2026-11",
+                           starts_on=now - timedelta(days=5), ends_on=now + timedelta(days=5))
+    db.add(period)
+    db.flush()
+    device = ReadingDevice(association_id=association.id, user_id=reader.id,
+                           device_key="test-device-key-123", device_name="Test Android", status="active")
+    db.add(device)
+    db.flush()
+    db.add(ReaderConsumerAssignment(association_id=association.id, reader_user_id=reader.id,
+                                    consumer_id=consumer.id, assigned_by_user_id=reader.id))
+    db.commit()
+    yield db, reader, consumer, period, device, now
+    db.close()
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
+def _submission(consumer, period, device, captured_at, current, **kwargs):
+    return ReadingSubmissionIn(
+        client_submission_id=kwargs.pop("client_submission_id", uuid4()),
+        consumer_id=consumer.id, billing_period_id=period.id,
+        previous_reading=Decimal("100"), current_reading=Decimal(str(current)),
+        device_captured_at=captured_at, device_key=device.device_key,
+        device_name=device.device_name, **kwargs,
+    )
+
+
+def test_offline_submission_is_idempotent_and_preserves_local_edits(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    submission = _submission(
+        consumer, period, device, now, "102.000",
+        initial_current_reading=Decimal("100.000"),
+        local_edits=[
+            OfflineEditIn(client_correction_id=uuid4(), new_value=Decimal("101.000"),
+                          reason="Dial recheck", device_captured_at=now + timedelta(seconds=1)),
+            OfflineEditIn(client_correction_id=uuid4(), new_value=Decimal("102.000"),
+                          reason="Final check", device_captured_at=now + timedelta(seconds=2)),
+        ],
+    )
+    data = SyncBatchIn(submissions=[submission])
+    first = sync_readings(data, reader, db)
+    second = sync_readings(data, reader, db)
+    assert first["results"][0]["status"] == "SYNCED"
+    assert second["results"][0]["status"] == "ALREADY_SYNCED"
+    assert db.query(MeterReading).one().current_reading == Decimal("102.000")
+    assert db.query(ReadingCorrection).count() == 2
+
+
+def test_fourth_offline_edit_waits_for_approval(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    edits = [OfflineEditIn(client_correction_id=uuid4(), new_value=Decimal(value),
+                           reason=f"Offline edit {i}", device_captured_at=now + timedelta(seconds=i))
+             for i, value in enumerate(("101", "102", "103", "104"), start=1)]
+    result = sync_readings(SyncBatchIn(submissions=[_submission(
+        consumer, period, device, now, "104", initial_current_reading=Decimal("100"), local_edits=edits
+    )]), reader, db)
+    assert result["results"][0]["pending_corrections"] == 1
+    reading = db.query(MeterReading).one()
+    assert reading.current_reading == Decimal("103.000")
+    pending = db.query(ReadingCorrection).filter_by(status="PENDING").one()
+    decision = decide_correction(pending.id, True, reader, db)
+    assert decision["status"] == "APPROVED"
+    assert db.query(MeterReading).one().current_reading == Decimal("104.000")
+
+
+def test_duplicate_submission_and_earlier_capture_resolution(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    first = _submission(consumer, period, device, now + timedelta(minutes=2), "120")
+    accepted = sync_readings(SyncBatchIn(submissions=[first]), reader, db)
+    assert accepted["results"][0]["status"] == "SYNCED"
+    later = _submission(consumer, period, device, now + timedelta(minutes=3), "121")
+    duplicate = sync_readings(SyncBatchIn(submissions=[later]), reader, db)
+    assert duplicate["results"][0]["status"] == "DUPLICATE_REVIEW"
+    earlier = _submission(consumer, period, device, now + timedelta(minutes=1), "119")
+    promoted = sync_readings(SyncBatchIn(submissions=[earlier]), reader, db)
+    assert promoted["results"][0]["status"] == "SYNCED"
+    assert db.query(MeterReading).one().current_reading == Decimal("119.000")
+    assert db.query(ReadingSubmission).filter_by(client_submission_id=first.client_submission_id).one().status == "DUPLICATE_REVIEW"
+
+
+def test_admin_conflict_resolution_is_audited_and_not_silent(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    first = _submission(consumer, period, device, now + timedelta(minutes=2), "120")
+    sync_readings(SyncBatchIn(submissions=[first]), reader, db)
+    candidate = _submission(consumer, period, device, now + timedelta(minutes=3), "121")
+    sync_readings(SyncBatchIn(submissions=[candidate]), reader, db)
+    conflict = db.query(ReadingSubmission).filter_by(client_submission_id=candidate.client_submission_id).one()
+    decision = resolve_reading_conflict(conflict.id, "accept_candidate", reader, db)
+    assert decision["status"] == "SYNCED"
+    assert db.query(MeterReading).one().current_reading == Decimal("121.000")
+    assert conflict.resolution_note and "explicit conflict decision" in conflict.resolution_note.lower()
+
+
+def test_offline_correction_after_reader_moved_on_requires_approval(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    second_consumer = Consumer(association_id=consumer.association_id, account_number="T-002",
+                               first_name="Bri", last_name="Test", address="Test address")
+    db.add(second_consumer)
+    db.flush()
+    db.add(ReaderConsumerAssignment(association_id=consumer.association_id, reader_user_id=reader.id,
+                                    consumer_id=second_consumer.id, assigned_by_user_id=reader.id))
+    db.commit()
+    old_consumer_submission = _submission(
+        consumer, period, device, now, "111", initial_current_reading=Decimal("110"),
+        local_edits=[OfflineEditIn(client_correction_id=uuid4(), new_value=Decimal("111"),
+                                   reason="Corrected old consumer after moving on",
+                                   device_captured_at=now + timedelta(seconds=1))],
+    )
+    next_consumer_submission = _submission(second_consumer, period, device, now + timedelta(minutes=1), "210")
+    sync_readings(SyncBatchIn(submissions=[old_consumer_submission, next_consumer_submission]), reader, db)
+    pending = db.query(ReadingCorrection).filter_by(status="PENDING").one()
+    old_reading = db.query(MeterReading).filter_by(consumer_id=consumer.id).one()
+    assert pending.new_value == Decimal("111")
+    assert old_reading.current_reading == Decimal("110")
+
+
+def test_offline_correction_batch_for_existing_reading_is_idempotent(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    base = _submission(consumer, period, device, now, "120")
+    sync_readings(SyncBatchIn(submissions=[base]), reader, db)
+    reading = db.query(MeterReading).one()
+    correction = SyncCorrectionIn(client_correction_id=uuid4(), reading_id=reading.id,
+                                  new_value=Decimal("121"), reason="Offline dial correction",
+                                  device_captured_at=now + timedelta(minutes=1))
+    batch = SyncBatchIn(corrections=[correction])
+    first = sync_readings(batch, reader, db)
+    retry = sync_readings(batch, reader, db)
+    assert first["results"][0]["status"] == "SYNCED"
+    assert retry["results"][0]["status"] == "ALREADY_SYNCED"
+    assert db.query(MeterReading).one().current_reading == Decimal("121")

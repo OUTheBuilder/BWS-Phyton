@@ -1,0 +1,215 @@
+from datetime import datetime
+from decimal import Decimal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from app.core.permissions import require_permission
+from app.db.session import get_db
+from app.models.identity import User
+from app.models.organization import Association
+from app.models.operations import AuditLog, Consumer, WaterMeter
+
+router = APIRouter(tags=["consumers and meters"])
+
+
+class ConsumerCreate(BaseModel):
+    account_number: str = Field(min_length=1, max_length=40)
+    first_name: str = Field(min_length=1, max_length=100)
+    middle_name: str | None = Field(default=None, max_length=100)
+    last_name: str = Field(min_length=1, max_length=100)
+    address: str = Field(min_length=1, max_length=500)
+    sitio_purok: str | None = Field(default=None, max_length=160)
+    contact_number: str | None = Field(default=None, max_length=40)
+
+
+class ConsumerUpdate(BaseModel):
+    first_name: str | None = Field(default=None, min_length=1, max_length=100)
+    middle_name: str | None = Field(default=None, max_length=100)
+    last_name: str | None = Field(default=None, min_length=1, max_length=100)
+    address: str | None = Field(default=None, max_length=500)
+    sitio_purok: str | None = Field(default=None, max_length=160)
+    contact_number: str | None = Field(default=None, max_length=40)
+
+
+class MeterInstall(BaseModel):
+    installed_at: datetime
+    initial_reading: Decimal = Field(ge=0, max_digits=14, decimal_places=3)
+
+
+class MeterReplacement(BaseModel):
+    replaced_at: datetime
+    final_old_reading: Decimal = Field(ge=0, max_digits=14, decimal_places=3)
+    initial_new_reading: Decimal = Field(ge=0, max_digits=14, decimal_places=3)
+    reason: str = Field(min_length=3, max_length=500)
+
+
+def _association_id(user: User) -> UUID:
+    if not user.association_id:
+        raise HTTPException(403, "This account is not assigned to an association.")
+    return user.association_id
+
+
+def _consumer_in_scope(db: Session, consumer_id: UUID, association_id: UUID) -> Consumer:
+    item = db.query(Consumer).filter(
+        Consumer.id == consumer_id, Consumer.association_id == association_id
+    ).first()
+    if item is None:
+        raise HTTPException(404, "Consumer not found.")
+    return item
+
+
+def _audit(db: Session, actor: User, association_id: UUID, action: str,
+           entity_type: str, entity_id: UUID, summary: str):
+    db.add(AuditLog(association_id=association_id, actor_user_id=actor.id,
+                    action=action, entity_type=entity_type,
+                    entity_id=str(entity_id), change_summary=summary))
+
+
+def _consumer_out(item: Consumer):
+    return {
+        "id": str(item.id), "association_id": str(item.association_id),
+        "account_number": item.account_number, "first_name": item.first_name,
+        "middle_name": item.middle_name, "last_name": item.last_name,
+        "address": item.address, "sitio_purok": item.sitio_purok,
+        "contact_number": item.contact_number, "status": item.status,
+        "created_at": item.created_at,
+    }
+
+
+@router.post("/consumers", status_code=201)
+def create_consumer(data: ConsumerCreate,
+                    actor: User = Depends(require_permission("consumer.manage")),
+                    db: Session = Depends(get_db)):
+    association_id = _association_id(actor)
+    association = db.query(Association).filter(
+        Association.id == association_id, Association.is_active.is_(True)
+    ).first()
+    if association is None:
+        raise HTTPException(403, "Your association is inactive.")
+    if db.query(Consumer.id).filter(
+        Consumer.association_id == association_id,
+        Consumer.account_number == data.account_number
+    ).first():
+        raise HTTPException(409, "That account number is already used in your association.")
+    item = Consumer(association_id=association_id, **data.model_dump())
+    db.add(item)
+    db.flush()
+    _audit(db, actor, association_id, "consumer.create", "consumer", item.id,
+           f"Created consumer account {item.account_number}")
+    db.commit()
+    db.refresh(item)
+    return _consumer_out(item)
+
+
+@router.get("/consumers")
+def list_consumers(search: str | None = Query(default=None, max_length=120),
+                   status_filter: str | None = Query(default=None, alias="status", max_length=40),
+                   limit: int = Query(default=50, ge=1, le=200),
+                   offset: int = Query(default=0, ge=0),
+                   actor: User = Depends(require_permission("consumer.view")),
+                   db: Session = Depends(get_db)):
+    association_id = _association_id(actor)
+    query = db.query(Consumer).filter(Consumer.association_id == association_id)
+    if status_filter:
+        query = query.filter(Consumer.status == status_filter)
+    if search:
+        term = f"%{search.strip()}%"
+        query = query.filter(
+            Consumer.account_number.ilike(term) |
+            Consumer.first_name.ilike(term) |
+            Consumer.last_name.ilike(term)
+        )
+    rows = query.order_by(Consumer.last_name, Consumer.first_name).offset(offset).limit(limit).all()
+    return {"items": [_consumer_out(row) for row in rows], "limit": limit, "offset": offset}
+
+
+@router.get("/consumers/{consumer_id}")
+def get_consumer(consumer_id: UUID, actor: User = Depends(require_permission("consumer.view")),
+                 db: Session = Depends(get_db)):
+    return _consumer_out(_consumer_in_scope(db, consumer_id, _association_id(actor)))
+
+
+@router.patch("/consumers/{consumer_id}")
+def update_consumer(consumer_id: UUID, data: ConsumerUpdate,
+                    actor: User = Depends(require_permission("consumer.manage")),
+                    db: Session = Depends(get_db)):
+    association_id = _association_id(actor)
+    item = _consumer_in_scope(db, consumer_id, association_id)
+    changes = data.model_dump(exclude_unset=True)
+    if not changes:
+        return _consumer_out(item)
+    before = {key: getattr(item, key) for key in changes}
+    for key, value in changes.items():
+        setattr(item, key, value)
+    after = {key: getattr(item, key) for key in changes}
+    _audit(db, actor, association_id, "consumer.update", "consumer", item.id,
+           f"Changed values: before={before}; after={after}")
+    db.commit()
+    db.refresh(item)
+    return _consumer_out(item)
+
+
+@router.post("/consumers/{consumer_id}/meter", status_code=201)
+def install_meter(consumer_id: UUID, data: MeterInstall,
+                  actor: User = Depends(require_permission("consumer.manage")),
+                  db: Session = Depends(get_db)):
+    association_id = _association_id(actor)
+    consumer = _consumer_in_scope(db, consumer_id, association_id)
+    current = db.query(WaterMeter).filter(
+        WaterMeter.association_id == association_id,
+        WaterMeter.consumer_id == consumer.id,
+        WaterMeter.is_current.is_(True)
+    ).first()
+    if current:
+        raise HTTPException(409, "This consumer already has a current water meter. Use the replacement workflow.")
+    if data.installed_at.tzinfo is None:
+        raise HTTPException(400, "installed_at must include a timezone.")
+    meter = WaterMeter(association_id=association_id, consumer_id=consumer.id,
+                       installed_at=data.installed_at, initial_reading=data.initial_reading,
+                       is_current=True)
+    db.add(meter)
+    db.flush()
+    _audit(db, actor, association_id, "meter.install", "water_meter", meter.id,
+           f"Installed for account {consumer.account_number}; initial reading {data.initial_reading}")
+    db.commit()
+    return {"id": str(meter.id), "consumer_id": str(consumer.id),
+            "installed_at": meter.installed_at, "initial_reading": str(meter.initial_reading),
+            "is_current": True}
+
+
+@router.post("/consumers/{consumer_id}/meter/replace", status_code=201)
+def replace_meter(consumer_id: UUID, data: MeterReplacement,
+                  actor: User = Depends(require_permission("consumer.manage")),
+                  db: Session = Depends(get_db)):
+    association_id = _association_id(actor)
+    consumer = _consumer_in_scope(db, consumer_id, association_id)
+    old = db.query(WaterMeter).filter(
+        WaterMeter.association_id == association_id,
+        WaterMeter.consumer_id == consumer.id,
+        WaterMeter.is_current.is_(True)
+    ).first()
+    if old is None:
+        raise HTTPException(409, "No current meter exists for this consumer.")
+    if data.replaced_at.tzinfo is None:
+        raise HTTPException(400, "replaced_at must include a timezone.")
+    if data.replaced_at < old.installed_at:
+        raise HTTPException(400, "Replacement time cannot be earlier than installation.")
+    old.removed_at = data.replaced_at
+    old.final_reading = data.final_old_reading
+    old.replacement_reason = data.reason
+    old.is_current = False
+    new_meter = WaterMeter(association_id=association_id, consumer_id=consumer.id,
+                           installed_at=data.replaced_at, initial_reading=data.initial_new_reading,
+                           is_current=True)
+    db.add(new_meter)
+    db.flush()
+    _audit(db, actor, association_id, "meter.replace", "water_meter", new_meter.id,
+           f"Account {consumer.account_number}; old final {data.final_old_reading}; "
+           f"new initial {data.initial_new_reading}; reason: {data.reason}")
+    db.commit()
+    return {"old_meter_id": str(old.id), "old_final_reading": str(data.final_old_reading),
+            "new_meter_id": str(new_meter.id), "new_initial_reading": str(new_meter.initial_reading),
+            "replaced_at": data.replaced_at, "reason": data.reason}

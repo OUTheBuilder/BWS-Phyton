@@ -1,0 +1,27 @@
+# Only association-operational permissions belong here. Platform and barangay
+# administration capabilities are intentionally excluded from this grant list.
+PERMISSION_CATALOG = {
+    "staff.create": "Create staff accounts",
+    "staff.deactivate": "Deactivate staff accounts",
+    "staff.permissions.manage": "Grant or revoke association staff permissions",
+    "consumer.view": "View consumer records",
+    "consumer.manage": "Create and update consumer records",
+    "reading.view": "View meter readings",
+    "reading.access_all": "Access all consumers for meter reading within the association",
+    "reading.record": "Record meter readings",
+    "reading.correct": "Request or perform permitted reading corrections",
+    "reading.correct.approve": "Approve or reject meter-reading corrections",
+    "reading.request": "Send meter-reading requests to meter readers",
+    "billing.view": "View bills and billing reports",
+    "billing.configure": "Configure association billing rules",
+    "payment.view": "View payment records",
+    "payment.record": "Record cash payments",
+    "payment.verify": "Verify GCash or Maya payments",
+    "payment.correct.request": "Request payment corrections",
+    "payment.correct.approve": "Approve payment corrections",
+    "reports.view": "View association reports",
+    "announcements.manage": "Manage association announcements",
+    "maintenance.manage": "Manage maintenance reports",
+    "audit.view": "View association audit history",
+    "devices.manage": "Manage association staff devices",
+}
