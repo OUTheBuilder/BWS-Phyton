@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID, uuid4
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -360,6 +360,29 @@ def verify_online_payment(
     db.commit()
     return {"payment_id": str(payment.id), "status": payment.status,
             "verified_by_user_id": str(actor.id), "verified_at": payment.verified_at}
+
+
+@router.get("/{payment_id}/proof")
+def get_online_payment_proof(
+    payment_id: UUID,
+    actor: User = Depends(require_permission("payment.verify")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    payment = db.query(Payment).filter(
+        Payment.id == payment_id,
+        Payment.association_id == association_id,
+        Payment.method.in_(["gcash", "maya"]),
+    ).first()
+    if payment is None:
+        raise HTTPException(404, "Online payment not found.")
+    if payment.proof_image is None:
+        raise HTTPException(404, "No screenshot was attached to this payment.")
+    return Response(
+        content=payment.proof_image,
+        media_type=payment.proof_content_type or "application/octet-stream",
+        headers={"Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/{payment_id}/receipt")
