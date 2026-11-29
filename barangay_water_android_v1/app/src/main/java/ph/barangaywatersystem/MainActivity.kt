@@ -98,6 +98,8 @@ private fun MeterReaderLocalScreen(
     onQueueSync: () -> Unit
 ) {
     var username by remember { mutableStateOf(sessions.username().orEmpty()) }
+    var backendBaseUrl by remember { mutableStateOf(sessions.apiBaseUrl()) }
+    var backendUrlMessage by remember { mutableStateOf("Backend not configured. Enter your hosted HTTPS API address when available.") }
     var password by remember { mutableStateOf("") }
     var profile by remember { mutableStateOf<StaffProfile?>(null) }
     var loginMessage by remember { mutableStateOf("Staff login requires a configured HTTPS backend.") }
@@ -362,7 +364,7 @@ private fun MeterReaderLocalScreen(
         val savedToken = sessions.accessToken()
         if (savedToken != null && profile == null) {
             try {
-                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(AuthApi::class.java)
+                val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
                 profile = api.me("Bearer $savedToken")
                 loginMessage = "Restored protected staff session."
             } catch (_: Exception) {
@@ -403,6 +405,37 @@ private fun MeterReaderLocalScreen(
         }
 
         if (profile == null) {
+            Text("Backend connection", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = backendBaseUrl,
+                onValueChange = { backendBaseUrl = it },
+                label = { Text("Backend HTTPS URL") },
+                placeholder = { Text("https://your-server.example/") },
+                supportingText = { Text(backendUrlMessage) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Button(
+                enabled = backendBaseUrl.isBlank() || backendBaseUrl.trim().startsWith("https://", ignoreCase = true),
+                onClick = {
+                    val entered = backendBaseUrl.trim()
+                    val normalized = if (entered.isBlank()) "" else if (entered.endsWith("/")) entered else "$entered/"
+                    val parsed = Uri.parse(normalized)
+                    if (normalized.isBlank() || (parsed.scheme == "https" && !parsed.host.isNullOrBlank())) {
+                        sessions.saveApiBaseUrl(normalized)
+                        sessions.clear()
+                        profile = null
+                        backendBaseUrl = normalized
+                        backendUrlMessage = if (normalized.isBlank()) {
+                            "Backend URL cleared. Local sample mode remains available."
+                        } else {
+                            "HTTPS backend URL saved on this device. Sign in when the server is deployed."
+                        }
+                    } else {
+                        backendUrlMessage = "Enter a valid HTTPS URL. Plain HTTP is not accepted."
+                    }
+                }
+            ) { Text("Save backend URL") }
             Text("Staff sign-in", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = username, onValueChange = { username = it },
