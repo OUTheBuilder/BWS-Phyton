@@ -25,6 +25,8 @@ data class ConsumerBillRecord(
     val bill_id: String,
     val period_code: String,
     val total_amount: String,
+    val base_amount: String = total_amount,
+    val penalty_amount: String = "0.00",
     val amount_paid: String,
     val balance: String,
     val due_at: String?,
