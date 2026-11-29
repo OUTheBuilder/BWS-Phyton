@@ -429,7 +429,7 @@ private fun MeterReaderLocalScreen(
                                         last_name = newStaffLastName.trim(),
                                         role_id = selectedStaffRoleId
                                     ))
-                                    staffSlip = "STAFF ACCOUNT SLIP\nName: \${newStaffFirstName.trim()} \${newStaffLastName.trim()}\nUsername: \${created.username}\nTemporary password: \${newStaffPassword}\nRole: \${created.role}\n\nChange this password immediately after first sign-in."
+                                    staffSlip = "STAFF ACCOUNT SLIP\nName: ${newStaffFirstName.trim()} ${newStaffLastName.trim()}\nUsername: ${created.username}\nTemporary password: ${newStaffPassword}\nRole: ${created.role}\n\nChange this password immediately after first sign-in."
                                     newStaffUsername = ""; newStaffPassword = ""; newStaffFirstName = ""
                                     newStaffMiddleName = ""; newStaffLastName = ""
                                     associationStaff = api.listStaff("Bearer $token")
