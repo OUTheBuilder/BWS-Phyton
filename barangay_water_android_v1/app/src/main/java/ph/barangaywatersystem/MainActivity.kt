@@ -191,6 +191,9 @@ private fun MeterReaderLocalScreen(
     var manualPenaltyAmount by remember { mutableStateOf("") }
     var manualPenaltyReason by remember { mutableStateOf("") }
     var manualPenaltyStatus by remember { mutableStateOf("") }
+    var billPenaltyHistory by remember { mutableStateOf<List<ph.barangaywatersystem.network.BillPenaltyItem>>(emptyList()) }
+    var billPenaltyHistoryStatus by remember { mutableStateOf("") }
+    var loadingBillPenaltyHistory by remember { mutableStateOf(false) }
     var savingManualPenalty by remember { mutableStateOf(false) }
     var paymentAmount by remember { mutableStateOf("") }
     var onlinePaymentMethod by remember { mutableStateOf("gcash") }
@@ -1281,6 +1284,29 @@ private fun MeterReaderLocalScreen(
                                 }
                             ) { Text(if (savingManualPenalty) "Adding…" else "Add penalty to this bill") }
                             if (manualPenaltyStatus.isNotBlank()) Text(manualPenaltyStatus, style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(
+                                enabled = !loadingBillPenaltyHistory && ApiConfiguration.BASE_URL.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    loadingBillPenaltyHistory = true
+                                    scope.launch {
+                                        try {
+                                            val token = sessions.accessToken() ?: error("Session expired")
+                                            val result = ApiClient.create(ApiConfiguration.BASE_URL)
+                                                .create(ph.barangaywatersystem.network.BillingApi::class.java)
+                                                .listBillPenalties("Bearer $token", bill.bill_id)
+                                            billPenaltyHistory = result.items
+                                            billPenaltyHistoryStatus = "Penalty history loaded · total ₱${result.penalty_total} · balance ₱${result.balance}."
+                                        } catch (_: Exception) {
+                                            billPenaltyHistoryStatus = "Could not load penalty history. Check billing.view permission and connection."
+                                        } finally { loadingBillPenaltyHistory = false }
+                                    }
+                                }
+                            ) { Text(if (loadingBillPenaltyHistory) "Loading penalty history…" else "View penalty history and balance") }
+                            if (billPenaltyHistoryStatus.isNotBlank()) Text(billPenaltyHistoryStatus, style = MaterialTheme.typography.bodySmall)
+                            billPenaltyHistory.forEach { penalty ->
+                                Text("₱${penalty.amount} · ${penalty.penalty_type} · ${penalty.description ?: "No description"}", style = MaterialTheme.typography.bodySmall)
+                            }
 
                             OutlinedTextField(
                                 value = paymentAmount,
