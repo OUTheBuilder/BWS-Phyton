@@ -31,6 +31,7 @@ import ph.barangaywatersystem.network.OutstandingReadingConsumer
 import ph.barangaywatersystem.network.StaffProfile
 import ph.barangaywatersystem.network.StaffApi
 import ph.barangaywatersystem.network.StaffCreateRequest
+import ph.barangaywatersystem.network.AssociationRoleCreateRequest
 import ph.barangaywatersystem.network.AssociationRoleRecord
 import ph.barangaywatersystem.network.AssociationStaffRecord
 import ph.barangaywatersystem.network.PermissionCatalogItem
@@ -97,6 +98,8 @@ private fun MeterReaderLocalScreen(
     var associationRoles by remember { mutableStateOf<List<AssociationRoleRecord>>(emptyList()) }
     var associationStaff by remember { mutableStateOf<List<AssociationStaffRecord>>(emptyList()) }
     var selectedStaffRoleId by remember { mutableStateOf("") }
+    var newRoleName by remember { mutableStateOf("") }
+    var creatingRole by remember { mutableStateOf(false) }
     var newStaffUsername by remember { mutableStateOf("") }
     var newStaffPassword by remember { mutableStateOf("") }
     var newStaffFirstName by remember { mutableStateOf("") }
@@ -399,8 +402,38 @@ private fun MeterReaderLocalScreen(
                 Text("Association staff accounts", style = MaterialTheme.typography.titleMedium)
                 Text("Create individual staff logins. Each new staff member must change the temporary password at first sign-in.", style = MaterialTheme.typography.bodySmall)
                 if (loadingStaff) CircularProgressIndicator()
+                OutlinedTextField(
+                    value = newRoleName,
+                    onValueChange = { newRoleName = it },
+                    label = { Text("New staff role name") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Button(
+                    enabled = !creatingRole && newRoleName.trim().length >= 2 && ApiConfiguration.BASE_URL.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        creatingRole = true
+                        scope.launch {
+                            try {
+                                val token = sessions.accessToken() ?: error("Session expired")
+                                val associationId = profile?.association_id ?: error("No association assigned")
+                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                val createdRole = api.createRole("Bearer $token", associationId, AssociationRoleCreateRequest(newRoleName.trim()))
+                                associationRoles = api.listRoles("Bearer $token", associationId).filter { it.name != "Association Admin" }
+                                selectedStaffRoleId = createdRole.id
+                                permissionCatalog = api.permissionCatalog("Bearer $token")
+                                selectedRolePermissions = emptySet()
+                                newRoleName = ""
+                                staffStatus = "Created role ${createdRole.name}. Assign its permissions below before assigning staff."
+                            } catch (_: Exception) {
+                                staffStatus = "Could not create role. Check for duplicate role names and association admin access."
+                            } finally { creatingRole = false }
+                        }
+                    }
+                ) { Text(if (creatingRole) "Creating role…" else "Create staff role") }
                 if (associationRoles.isEmpty()) {
-                    Text("No association roles are available. Create a role first before adding staff.", style = MaterialTheme.typography.bodySmall)
+                    Text("Create a staff role above before adding staff accounts.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     Text("Select staff role", style = MaterialTheme.typography.labelLarge)
                     associationRoles.forEach { role ->
