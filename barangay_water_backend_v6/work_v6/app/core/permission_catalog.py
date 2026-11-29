@@ -15,6 +15,7 @@ PERMISSION_CATALOG = {
     "billing.view": "View bills and billing reports",
     "billing.configure": "Configure association billing rules",
     "payment.view": "View payment records",
+    "payment.settings.manage": "Manage association GCash and Maya payment account settings",
     "payment.record": "Record cash payments",
     "payment.verify": "Verify GCash or Maya payments",
     "payment.correct.request": "Request payment corrections",
