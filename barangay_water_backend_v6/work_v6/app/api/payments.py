@@ -12,7 +12,7 @@ from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.identity import User, Role, RolePermission, Permission, UserRole
 from app.models.organization import Association
-from app.models.operations import AssociationPaymentSettings, AuditLog, Payment, PaymentAllocation, Bill, Consumer, BillingPeriod
+from app.models.operations import AssociationPaymentSettings, AuditLog, Payment, PaymentAllocation, Bill, BillPenalty, Consumer, BillingPeriod
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -169,7 +169,11 @@ def _allocate_payment(db: Session, payment: Payment, bill_id: UUID, association_
         PaymentAllocation.bill_id == bill.id,
         PaymentAllocation.association_id == association_id,
     ).scalar() or Decimal("0.00")
-    balance = Decimal(bill.total_amount) - Decimal(already_paid)
+    penalties = db.query(func.coalesce(func.sum(BillPenalty.amount), 0)).filter(
+        BillPenalty.bill_id == bill.id,
+        BillPenalty.association_id == association_id,
+    ).scalar() or Decimal("0.00")
+    balance = Decimal(bill.total_amount) + Decimal(penalties) - Decimal(already_paid)
     if balance <= 0:
         raise HTTPException(409, "This bill is already fully paid.")
     if payment.amount > balance:
@@ -200,7 +204,11 @@ def list_outstanding_bills(
             PaymentAllocation.bill_id == bill.id,
             PaymentAllocation.association_id == association_id,
         ).scalar() or Decimal("0.00")
-        balance = Decimal(bill.total_amount) - Decimal(paid)
+        penalties = db.query(func.coalesce(func.sum(BillPenalty.amount), 0)).filter(
+            BillPenalty.bill_id == bill.id,
+            BillPenalty.association_id == association_id,
+        ).scalar() or Decimal("0.00")
+        balance = Decimal(bill.total_amount) + Decimal(penalties) - Decimal(paid)
         if balance > 0:
             items.append({
                 "bill_id": str(bill.id), "consumer_id": str(consumer.id),
