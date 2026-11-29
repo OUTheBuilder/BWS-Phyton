@@ -16,7 +16,8 @@ data class ConsumerRecord(
     val address: String,
     val sitio_purok: String? = null,
     val contact_number: String? = null,
-    val status: String
+    val status: String,
+    val has_selfie: Boolean = false
 )
 
 data class ConsumerCreateRequest(
