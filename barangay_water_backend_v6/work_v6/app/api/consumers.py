@@ -38,6 +38,7 @@ class ConsumerUpdate(BaseModel):
     address: str | None = Field(default=None, max_length=500)
     sitio_purok: str | None = Field(default=None, max_length=160)
     contact_number: str | None = Field(default=None, max_length=40)
+    show_meter_photo: bool | None = None
 
 
 class MeterInstall(BaseModel):
@@ -81,6 +82,7 @@ def _consumer_out(item: Consumer):
         "middle_name": item.middle_name, "last_name": item.last_name,
         "address": item.address, "sitio_purok": item.sitio_purok,
         "contact_number": item.contact_number, "status": item.status,
+        "show_meter_photo": item.show_meter_photo,
         "created_at": item.created_at,
     }
 
