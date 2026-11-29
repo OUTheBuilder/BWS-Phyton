@@ -50,6 +50,25 @@ def create_staff(data: StaffCreate, actor: User = Depends(require_permission("st
     return {"id": str(user.id), "username": user.username, "role": role.name,
             "must_change_password": True}
 
+
+@router.get("")
+def list_staff(actor: User = Depends(require_permission("staff.create")),
+               db: Session = Depends(get_db)):
+    if actor.account_type != "association_admin" or not actor.association_id:
+        raise HTTPException(403, "Only an Association Admin can view association staff.")
+    rows = (db.query(User, Role.name)
+            .join(UserRole, UserRole.user_id == User.id)
+            .join(Role, Role.id == UserRole.role_id)
+            .filter(User.association_id == actor.association_id,
+                    User.account_type == "staff")
+            .order_by(User.last_name, User.first_name, User.username).all())
+    return [{
+        "id": str(user.id), "username": user.username,
+        "first_name": user.first_name, "middle_name": user.middle_name,
+        "last_name": user.last_name, "role": role_name,
+        "is_active": user.is_active, "must_change_password": user.must_change_password
+    } for user, role_name in rows]
+
 @router.post("/change-password", status_code=204)
 def change_password(data: PasswordChange, user: User = Depends(get_current_user),
                     db: Session = Depends(get_db)):
