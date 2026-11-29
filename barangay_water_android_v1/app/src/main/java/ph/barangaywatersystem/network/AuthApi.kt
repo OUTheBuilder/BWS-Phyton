@@ -30,6 +30,11 @@ data class StaffProfile(
     val must_change_password: Boolean
 )
 
+data class PasswordChangeRequest(
+    val current_password: String,
+    val new_password: String
+)
+
 data class DeviceEnrollRequest(
     val device_key: String,
     val device_name: String
@@ -42,6 +47,12 @@ data class DeviceEnrollResponse(
 )
 
 interface AuthApi {
+    @POST("api/v1/staff/change-password")
+    suspend fun changePassword(
+        @Header("Authorization") bearer: String,
+        @Body request: PasswordChangeRequest
+    )
+
     @FormUrlEncoded
     @POST("api/v1/auth/login")
     suspend fun login(
