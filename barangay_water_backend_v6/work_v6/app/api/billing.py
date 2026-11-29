@@ -135,6 +135,10 @@ def add_manual_penalty(
     ).first()
     if bill is None:
         raise HTTPException(404, "Bill not found in your association.")
+    if bill.status not in {"issued", "partially_paid", "overdue"}:
+        raise HTTPException(409, "Manual penalties can be added only to unpaid bills.")
+    if _bill_balance(db, bill, association_id) <= 0:
+        raise HTTPException(409, "This bill has no outstanding balance.")
     penalty = BillPenalty(
         association_id=association_id, bill_id=bill.id,
         amount=data.amount, penalty_type="manual",
