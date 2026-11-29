@@ -112,6 +112,7 @@ def _consumer_out(item: Consumer):
         "address": item.address, "sitio_purok": item.sitio_purok,
         "contact_number": item.contact_number, "status": item.status,
         "show_meter_photo": item.show_meter_photo,
+        "has_selfie": item.selfie_image is not None,
         "created_at": item.created_at,
     }
 
