@@ -33,6 +33,8 @@ import ph.barangaywatersystem.network.StaffApi
 import ph.barangaywatersystem.network.StaffCreateRequest
 import ph.barangaywatersystem.network.AssociationRoleRecord
 import ph.barangaywatersystem.network.AssociationStaffRecord
+import ph.barangaywatersystem.network.PermissionCatalogItem
+import ph.barangaywatersystem.network.RolePermissionUpdateRequest
 import ph.barangaywatersystem.sync.SyncWorker
 import org.json.JSONArray
 import org.json.JSONObject
@@ -104,6 +106,10 @@ private fun MeterReaderLocalScreen(
     var loadingStaff by remember { mutableStateOf(false) }
     var creatingStaff by remember { mutableStateOf(false) }
     var staffSlip by remember { mutableStateOf("") }
+    var permissionCatalog by remember { mutableStateOf<List<PermissionCatalogItem>>(emptyList()) }
+    var selectedRolePermissions by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var loadingRolePermissions by remember { mutableStateOf(false) }
+    var savingRolePermissions by remember { mutableStateOf(false) }
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
     var loadingPeriods by remember { mutableStateOf(false) }
@@ -398,10 +404,76 @@ private fun MeterReaderLocalScreen(
                     associationRoles.forEach { role ->
                         OutlinedButton(
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = { selectedStaffRoleId = role.id }
+                            onClick = {
+                                selectedStaffRoleId = role.id
+                                loadingRolePermissions = true
+                                scope.launch {
+                                    try {
+                                        val token = sessions.accessToken() ?: error("Session expired")
+                                        val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                        permissionCatalog = api.permissionCatalog("Bearer $token")
+                                        selectedRolePermissions = api.getRolePermissions("Bearer $token", role.id).permission_codes.toSet()
+                                    } catch (_: Exception) {
+                                        staffStatus = "Could not load permissions for ${role.name}. Check the backend and association admin access."
+                                    } finally { loadingRolePermissions = false }
+                                }
+                            }
                         ) {
                             Text(if (selectedStaffRoleId == role.id) "✓ ${role.name}" else role.name)
                         }
+                    }
+                    if (selectedStaffRoleId.isNotBlank()) {
+                        Divider()
+                        Text("Permissions for selected role", style = MaterialTheme.typography.titleSmall)
+                        Text("These permissions apply to every staff account assigned this role. Changes are restricted to this association.", style = MaterialTheme.typography.bodySmall)
+                        if (loadingRolePermissions) {
+                            CircularProgressIndicator()
+                        } else {
+                            if (permissionCatalog.isEmpty()) {
+                                Text("Select the role again to load its permission settings.", style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                permissionCatalog.forEach { permission ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Checkbox(
+                                            checked = permission.code in selectedRolePermissions,
+                                            onCheckedChange = { checked ->
+                                                selectedRolePermissions = if (checked) selectedRolePermissions + permission.code
+                                                else selectedRolePermissions - permission.code
+                                            }
+                                        )
+                                        Column(Modifier.weight(1f).padding(top = 8.dp)) {
+                                            Text(permission.description, style = MaterialTheme.typography.bodyMedium)
+                                            Text(permission.code, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                }
+                                Button(
+                                    enabled = !savingRolePermissions && !loadingRolePermissions,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        savingRolePermissions = true
+                                        scope.launch {
+                                            try {
+                                                val token = sessions.accessToken() ?: error("Session expired")
+                                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                                api.replaceRolePermissions(
+                                                    "Bearer $token",
+                                                    selectedStaffRoleId,
+                                                    RolePermissionUpdateRequest(selectedRolePermissions.toList().sorted())
+                                                )
+                                                staffStatus = "Role permissions saved. All staff assigned this role now follow the updated permissions."
+                                            } catch (_: Exception) {
+                                                staffStatus = "Could not save role permissions. The association admin account may lack permission or the connection failed."
+                                            } finally { savingRolePermissions = false }
+                                        }
+                                    }
+                                ) { Text(if (savingRolePermissions) "Saving permissions…" else "Save role permissions") }
+                            }
+                        }
+                        Divider()
                     }
                     OutlinedTextField(newStaffUsername, { newStaffUsername = it }, label = { Text("Staff username *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(newStaffPassword, { newStaffPassword = it }, label = { Text("Temporary password (12+ characters) *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
