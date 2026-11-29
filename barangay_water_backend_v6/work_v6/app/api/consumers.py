@@ -63,6 +63,25 @@ class MeterReplacement(BaseModel):
     reason: str = Field(min_length=3, max_length=500)
 
 
+def _decode_selfie(image_base64: str, content_type: str) -> bytes:
+    if content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(422, "Selfie must be JPEG, PNG, or WebP.")
+    try:
+        image_bytes = base64.b64decode(image_base64, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(422, "Selfie image data is invalid.")
+    if not 100 <= len(image_bytes) <= 5 * 1024 * 1024:
+        raise HTTPException(422, "Selfie image must be between 100 bytes and 5 MB.")
+    signatures = {
+        "image/jpeg": image_bytes.startswith(bytes.fromhex("FFD8FF")),
+        "image/png": image_bytes.startswith(bytes.fromhex("89504E470D0A1A0A")),
+        "image/webp": len(image_bytes) >= 12 and image_bytes[:4] == b"RIFF" and image_bytes[8:12] == b"WEBP",
+    }
+    if not signatures[content_type]:
+        raise HTTPException(422, "The selected file does not match its image format.")
+    return image_bytes
+
+
 def _association_id(user: User) -> UUID:
     if not user.association_id:
         raise HTTPException(403, "This account is not assigned to an association.")
@@ -115,14 +134,7 @@ def create_consumer(data: ConsumerCreate,
     payload = data.model_dump(exclude={"selfie_image_base64", "selfie_content_type"})
     item = Consumer(association_id=association_id, **payload)
     if data.selfie_image_base64:
-        if data.selfie_content_type not in {"image/jpeg", "image/png", "image/webp"}:
-            raise HTTPException(422, "Selfie must be JPEG, PNG, or WebP.")
-        try:
-            image_bytes = base64.b64decode(data.selfie_image_base64, validate=True)
-        except (binascii.Error, ValueError):
-            raise HTTPException(422, "Selfie image data is invalid.")
-        if not 100 <= len(image_bytes) <= 5 * 1024 * 1024:
-            raise HTTPException(422, "Selfie image must be between 100 bytes and 5 MB.")
+        image_bytes = _decode_selfie(data.selfie_image_base64, data.selfie_content_type)
         item.selfie_image = image_bytes
         item.selfie_content_type = data.selfie_content_type
         item.selfie_uploaded_by_user_id = actor.id
@@ -307,14 +319,7 @@ def upload_consumer_selfie(
 ):
     association_id = _association_id(actor)
     consumer = _consumer_in_scope(db, consumer_id, association_id)
-    try:
-        image_bytes = base64.b64decode(data.image_base64, validate=True)
-    except (binascii.Error, ValueError):
-        raise HTTPException(422, "Selfie image data is invalid.")
-    if not 100 <= len(image_bytes) <= 5 * 1024 * 1024:
-        raise HTTPException(422, "Selfie image must be between 100 bytes and 5 MB.")
-    if data.content_type not in {"image/jpeg", "image/png", "image/webp"}:
-        raise HTTPException(422, "Selfie must be JPEG, PNG, or WebP.")
+    image_bytes = _decode_selfie(data.image_base64, data.content_type)
     consumer.selfie_image = image_bytes
     consumer.selfie_content_type = data.content_type
     consumer.selfie_uploaded_by_user_id = actor.id
