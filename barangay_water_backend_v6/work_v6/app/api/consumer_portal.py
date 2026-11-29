@@ -1,3 +1,5 @@
+import base64
+import binascii
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
@@ -22,6 +24,8 @@ class ConsumerOnlinePaymentIn(BaseModel):
     method: Literal["gcash", "maya"]
     transaction_reference: str = Field(min_length=3, max_length=160)
     proof_reference: str | None = Field(default=None, max_length=500)
+    proof_image_base64: str | None = Field(default=None, max_length=7_000_000)
+    proof_content_type: Literal["image/jpeg", "image/png", "image/webp"] | None = None
 
 
 def _consumer(actor: User, db: Session) -> Consumer:
@@ -190,6 +194,27 @@ def submit_consumer_online_payment(
     ).first()
     if duplicate:
         raise HTTPException(409, "This transaction reference has already been submitted.")
+    proof_image = None
+    proof_content_type = data.proof_content_type
+    if data.proof_image_base64:
+        if proof_content_type not in {"image/jpeg", "image/png", "image/webp"}:
+            raise HTTPException(422, "Proof image must be JPEG, PNG, or WebP.")
+        try:
+            proof_image = base64.b64decode(data.proof_image_base64, validate=True)
+        except (binascii.Error, ValueError):
+            raise HTTPException(422, "Proof image is not valid base64.")
+        if len(proof_image) < 100 or len(proof_image) > 5 * 1024 * 1024:
+            raise HTTPException(422, "Proof image must be between 100 bytes and 5 MB.")
+        valid_signature = (
+            (proof_content_type == "image/jpeg" and proof_image.startswith(b"\\xff\\xd8\\xff")) or
+            (proof_content_type == "image/png" and proof_image.startswith(b"\\x89PNG\\r\\n\\x1a\\n")) or
+            (proof_content_type == "image/webp" and proof_image.startswith(b"RIFF") and proof_image[8:12] == b"WEBP")
+        )
+        if not valid_signature:
+            raise HTTPException(422, "Proof image content does not match its declared type.")
+    elif proof_content_type:
+        raise HTTPException(422, "A proof image is required when a content type is supplied.")
+
     payment = Payment(
         association_id=consumer.association_id,
         consumer_id=consumer.id,
@@ -199,6 +224,8 @@ def submit_consumer_online_payment(
         status="pending",
         transaction_reference=data.transaction_reference.strip(),
         proof_reference=data.proof_reference.strip() if data.proof_reference else None,
+        proof_image=proof_image,
+        proof_content_type=proof_content_type if proof_image else None,
         target_bill_id=bill.id,
     )
     db.add(payment)
@@ -222,6 +249,29 @@ def submit_consumer_online_payment(
     }
 
 
+@router.get("/payments/{payment_id}/proof")
+def consumer_payment_proof(
+    payment_id: UUID,
+    actor: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    consumer = _consumer(actor, db)
+    payment = db.query(Payment).filter(
+        Payment.id == payment_id,
+        Payment.association_id == consumer.association_id,
+        Payment.consumer_id == consumer.id,
+    ).first()
+    if payment is None:
+        raise HTTPException(404, "Payment not found.")
+    if payment.proof_image is None:
+        raise HTTPException(404, "No proof image was uploaded for this payment.")
+    return Response(
+        content=payment.proof_image,
+        media_type=payment.proof_content_type or "application/octet-stream",
+        headers={"Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff"},
+    )
+
+
 @router.get("/payments")
 def consumer_payment_history(actor: User = Depends(get_current_user), db: Session = Depends(get_db)):
     consumer = _consumer(actor, db)
@@ -235,6 +285,7 @@ def consumer_payment_history(actor: User = Depends(get_current_user), db: Sessio
         "method": payment.method,
         "status": payment.status,
         "transaction_reference": payment.transaction_reference,
+        "has_proof_image": payment.proof_image is not None,
         "received_at": payment.received_at,
         "verified_at": payment.verified_at,
         "verification_note": payment.verification_note,
