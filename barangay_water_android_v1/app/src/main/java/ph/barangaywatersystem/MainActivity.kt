@@ -785,14 +785,14 @@ private fun MeterReaderLocalScreen(
                                             paymentReceiptText = buildString {
                                                 appendLine(receipt.association_name)
                                                 appendLine("OFFICIAL PAYMENT RECEIPT")
-                                                appendLine("Receipt: \${receipt.receipt_number}")
-                                                appendLine("Consumer: \${receipt.consumer_name}")
-                                                appendLine("Account: \${receipt.account_number}")
-                                                appendLine("Amount: PHP \${receipt.amount}")
-                                                appendLine("Method: \${receipt.method.uppercase()}")
-                                                appendLine("Status: \${receipt.status.uppercase()}")
-                                                appendLine("Recorded by: \${receipt.recorded_by}")
-                                                receipt.allocations.forEach { appendLine("Bill \${it.period_code}: PHP \${it.amount_applied}") }
+                                                appendLine("Receipt: ${receipt.receipt_number}")
+                                                appendLine("Consumer: ${receipt.consumer_name}")
+                                                appendLine("Account: ${receipt.account_number}")
+                                                appendLine("Amount: PHP ${receipt.amount}")
+                                                appendLine("Method: ${receipt.method.uppercase()}")
+                                                appendLine("Status: ${receipt.status.uppercase()}")
+                                                appendLine("Recorded by: ${receipt.recorded_by}")
+                                                receipt.allocations.forEach { appendLine("Bill ${it.period_code}: PHP ${it.amount_applied}") }
                                             }
                                             outstandingBills = api.outstandingBills("Bearer $token").items
                                             selectedPaymentBill = null
@@ -874,15 +874,15 @@ private fun MeterReaderLocalScreen(
                                                     paymentReceiptText = buildString {
                                                         appendLine(receipt.association_name)
                                                         appendLine("OFFICIAL PAYMENT RECEIPT")
-                                                        appendLine("Receipt: \${receipt.receipt_number}")
-                                                        appendLine("Consumer: \${receipt.consumer_name}")
-                                                        appendLine("Account: \${receipt.account_number}")
-                                                        appendLine("Amount: PHP \${receipt.amount}")
-                                                        appendLine("Method: \${receipt.method.uppercase()}")
-                                                        appendLine("Status: \${receipt.status.uppercase()}")
-                                                        appendLine("Transaction ref: \${receipt.transaction_reference.orEmpty()}")
-                                                        appendLine("Verified by: \${receipt.verified_by.orEmpty()}")
-                                                        receipt.allocations.forEach { appendLine("Bill \${it.period_code}: PHP \${it.amount_applied}") }
+                                                        appendLine("Receipt: ${receipt.receipt_number}")
+                                                        appendLine("Consumer: ${receipt.consumer_name}")
+                                                        appendLine("Account: ${receipt.account_number}")
+                                                        appendLine("Amount: PHP ${receipt.amount}")
+                                                        appendLine("Method: ${receipt.method.uppercase()}")
+                                                        appendLine("Status: ${receipt.status.uppercase()}")
+                                                        appendLine("Transaction ref: ${receipt.transaction_reference.orEmpty()}")
+                                                        appendLine("Verified by: ${receipt.verified_by.orEmpty()}")
+                                                        receipt.allocations.forEach { appendLine("Bill ${it.period_code}: PHP ${it.amount_applied}") }
                                                     }
                                                     pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
                                                     outstandingBills = api.outstandingBills("Bearer $token").items
