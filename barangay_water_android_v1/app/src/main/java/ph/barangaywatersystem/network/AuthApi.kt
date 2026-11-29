@@ -27,6 +27,7 @@ data class StaffProfile(
     val last_name: String,
     val account_type: String,
     val association_id: String?,
+    val consumer_id: String? = null,
     val must_change_password: Boolean
 )
 
