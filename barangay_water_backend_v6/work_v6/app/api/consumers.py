@@ -25,6 +25,7 @@ class ConsumerCreate(BaseModel):
     address: str = Field(min_length=1, max_length=500)
     sitio_purok: str | None = Field(default=None, max_length=160)
     contact_number: str | None = Field(default=None, max_length=40)
+    show_meter_photo: bool = False
 
 
 class ConsumerAccountCreate(BaseModel):
