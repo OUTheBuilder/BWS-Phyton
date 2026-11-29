@@ -59,7 +59,9 @@ data class ConsumerOnlinePaymentRequest(
     val amount: String,
     val method: String,
     val transaction_reference: String,
-    val proof_reference: String? = null
+    val proof_reference: String? = null,
+    val proof_image_base64: String? = null,
+    val proof_content_type: String? = null
 )
 
 data class ConsumerPaymentSubmissionResponse(
@@ -79,7 +81,8 @@ data class ConsumerPaymentHistoryRecord(
     val transaction_reference: String?,
     val received_at: String?,
     val verified_at: String?,
-    val verification_note: String?
+    val verification_note: String?,
+    val has_proof_image: Boolean = false
 )
 
 data class ConsumerPaymentHistoryResponse(val items: List<ConsumerPaymentHistoryRecord>)
