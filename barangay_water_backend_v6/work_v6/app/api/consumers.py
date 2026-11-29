@@ -1,4 +1,5 @@
 from datetime import datetime
+import secrets
 from decimal import Decimal
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.permissions import require_permission
+from app.core.security import hash_password
 from app.db.session import get_db
 from app.models.identity import User
 from app.models.organization import Association
@@ -23,6 +25,10 @@ class ConsumerCreate(BaseModel):
     address: str = Field(min_length=1, max_length=500)
     sitio_purok: str | None = Field(default=None, max_length=160)
     contact_number: str | None = Field(default=None, max_length=40)
+
+
+class ConsumerAccountCreate(BaseModel):
+    username: str | None = Field(default=None, min_length=4, max_length=80)
 
 
 class ConsumerUpdate(BaseModel):
@@ -102,6 +108,54 @@ def create_consumer(data: ConsumerCreate,
     db.commit()
     db.refresh(item)
     return _consumer_out(item)
+
+
+@router.post("/consumers/{consumer_id}/account", status_code=201)
+def create_consumer_login_account(
+    consumer_id: UUID,
+    data: ConsumerAccountCreate,
+    actor: User = Depends(require_permission("consumer.manage")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    consumer = _consumer_in_scope(db, consumer_id, association_id)
+    existing_account = db.query(User).filter(User.consumer_id == consumer.id).first()
+    if existing_account:
+        raise HTTPException(409, "This consumer already has a login account.")
+    username = (data.username or consumer.account_number).strip()
+    if len(username) < 4:
+        username = f"consumer-{consumer.account_number}"
+    if db.query(User.id).filter(User.username == username).first():
+        raise HTTPException(409, "That username is already used. Choose a different consumer username.")
+    temporary_password = secrets.token_urlsafe(12)
+    association = db.query(Association).filter(Association.id == association_id).first()
+    account = User(
+        username=username,
+        password_hash=hash_password(temporary_password),
+        first_name=consumer.first_name,
+        middle_name=consumer.middle_name,
+        last_name=consumer.last_name,
+        account_type="consumer",
+        barangay_id=association.barangay_id if association else actor.barangay_id,
+        association_id=association_id,
+        consumer_id=consumer.id,
+        must_change_password=True,
+        is_active=True,
+    )
+    db.add(account)
+    db.flush()
+    _audit(db, actor, association_id, "consumer.account.create", "user", account.id,
+           f"Created consumer login for account {consumer.account_number}; username {username}.")
+    db.commit()
+    return {
+        "user_id": str(account.id),
+        "consumer_id": str(consumer.id),
+        "account_number": consumer.account_number,
+        "username": username,
+        "temporary_password": temporary_password,
+        "must_change_password": True,
+        "message": "Give this initial account slip privately to the consumer. The password is shown only once.",
+    }
 
 
 @router.get("/consumers")
