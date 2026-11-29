@@ -30,6 +30,12 @@ import ph.barangaywatersystem.network.ConsumerApi
 import ph.barangaywatersystem.network.ConsumerRecord
 import ph.barangaywatersystem.network.ConsumerCreateRequest
 import ph.barangaywatersystem.network.ConsumerAccountCreateRequest
+import ph.barangaywatersystem.network.ConsumerPortalApi
+import ph.barangaywatersystem.network.ConsumerPortalProfile
+import ph.barangaywatersystem.network.ConsumerBillRecord
+import ph.barangaywatersystem.network.ConsumerReadingRecord
+import ph.barangaywatersystem.network.ConsumerPaymentHistoryRecord
+import ph.barangaywatersystem.network.ConsumerOnlinePaymentRequest
 import ph.barangaywatersystem.network.BillingPeriodApi
 import ph.barangaywatersystem.network.BillingPeriodRecord
 import ph.barangaywatersystem.network.OutstandingReadingsApi
@@ -114,6 +120,19 @@ private fun MeterReaderLocalScreen(
     var creatingConsumerLogin by remember { mutableStateOf(false) }
     var consumerAccountSlip by remember { mutableStateOf("") }
     var printingConsumerSlip by remember { mutableStateOf(false) }
+    var consumerPortalProfile by remember { mutableStateOf<ConsumerPortalProfile?>(null) }
+    var consumerPortalBills by remember { mutableStateOf<List<ConsumerBillRecord>>(emptyList()) }
+    var consumerPortalReadings by remember { mutableStateOf<List<ConsumerReadingRecord>>(emptyList()) }
+    var consumerPortalPayments by remember { mutableStateOf<List<ConsumerPaymentHistoryRecord>>(emptyList()) }
+    var consumerPortalGcash by remember { mutableStateOf<String?>(null) }
+    var consumerPortalMaya by remember { mutableStateOf<String?>(null) }
+    var selectedConsumerBill by remember { mutableStateOf<ConsumerBillRecord?>(null) }
+    var consumerPaymentAmount by remember { mutableStateOf("") }
+    var consumerOnlineMethod by remember { mutableStateOf("gcash") }
+    var consumerTransactionReference by remember { mutableStateOf("") }
+    var consumerPortalStatus by remember { mutableStateOf("") }
+    var loadingConsumerPortal by remember { mutableStateOf(false) }
+    var submittingConsumerOnlinePayment by remember { mutableStateOf(false) }
     var showStaffManagement by remember { mutableStateOf(false) }
     var associationRoles by remember { mutableStateOf<List<AssociationRoleRecord>>(emptyList()) }
     var associationStaff by remember { mutableStateOf<List<AssociationStaffRecord>>(emptyList()) }
@@ -211,7 +230,7 @@ private fun MeterReaderLocalScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text("Barangay Water System", style = MaterialTheme.typography.headlineSmall)
-        Text("Meter Reader · Test build", style = MaterialTheme.typography.titleMedium)
+        Text(if (profile?.account_type == "consumer") "Consumer Portal" else "Staff Workspace · Development build", style = MaterialTheme.typography.titleMedium)
 
         if (profile == null) {
             Text("Staff sign-in", style = MaterialTheme.typography.titleMedium)
@@ -318,6 +337,153 @@ private fun MeterReaderLocalScreen(
             }) { Text("Sign out") }
         }
 
+        if (profile?.account_type == "consumer") {
+            Text("My water account", style = MaterialTheme.typography.titleMedium)
+            Button(
+                enabled = !loadingConsumerPortal && !profile!!.must_change_password && ApiConfiguration.BASE_URL.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    loadingConsumerPortal = true
+                    consumerPortalStatus = "Loading your account, bills, readings, and payment history…"
+                    scope.launch {
+                        try {
+                            val token = sessions.accessToken() ?: error("Session expired")
+                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(ConsumerPortalApi::class.java)
+                            consumerPortalProfile = api.profile("Bearer $token")
+                            consumerPortalBills = api.bills("Bearer $token").items
+                            consumerPortalReadings = api.readings("Bearer $token").items
+                            val paymentAccounts = api.paymentAccounts("Bearer $token")
+                            consumerPortalGcash = paymentAccounts.gcash_number
+                            consumerPortalMaya = paymentAccounts.maya_number
+                            consumerPortalPayments = api.paymentHistory("Bearer $token").items
+                            consumerPortalStatus = "Account information refreshed."
+                        } catch (_: Exception) {
+                            consumerPortalStatus = "Could not load your account. Check your connection or ask your association administrator for assistance."
+                        } finally { loadingConsumerPortal = false }
+                    }
+                }
+            ) { Text(if (loadingConsumerPortal) "Refreshing…" else "Refresh my water account") }
+            if (consumerPortalStatus.isNotBlank()) Text(consumerPortalStatus, style = MaterialTheme.typography.bodySmall)
+            consumerPortalProfile?.let { consumer ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("${consumer.first_name} ${consumer.last_name}", style = MaterialTheme.typography.titleMedium)
+                        Text("Account number: ${consumer.account_number}")
+                        Text("Address: ${consumer.address}")
+                        Text("Sitio / Purok: ${consumer.sitio_purok.orEmpty()}")
+                        Text("Contact: ${consumer.contact_number.orEmpty()}")
+                        Text("Account status: ${consumer.status}")
+                    }
+                }
+            }
+            Text("My bills", style = MaterialTheme.typography.titleMedium)
+            consumerPortalBills.forEach { bill ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Billing period: ${bill.period_code}", style = MaterialTheme.typography.titleSmall)
+                        Text("Total: PHP ${bill.total_amount} · Paid: PHP ${bill.amount_paid}")
+                        Text("Remaining balance: PHP ${bill.balance} · Status: ${bill.status}")
+                        Text("Due: ${bill.due_at.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                        if ((bill.balance.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) > java.math.BigDecimal.ZERO) {
+                            TextButton(onClick = {
+                                selectedConsumerBill = bill
+                                consumerPaymentAmount = bill.balance
+                            }) { Text("Pay this bill online") }
+                        }
+                    }
+                }
+            }
+            if (selectedConsumerBill != null) {
+                val bill = selectedConsumerBill!!
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Submit online payment · ${bill.period_code}", style = MaterialTheme.typography.titleSmall)
+                        Text("Pay directly to your association's registered account. Your payment remains pending until the Treasurer verifies it.", style = MaterialTheme.typography.bodySmall)
+                        Text("GCash: \${consumerPortalGcash ?: "Not configured"}")
+                        Text("Maya: \${consumerPortalMaya ?: "Not configured"}")
+                        OutlinedTextField(
+                            value = consumerPaymentAmount,
+                            onValueChange = { consumerPaymentAmount = it },
+                            label = { Text("Amount to pay (PHP)") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                enabled = !consumerPortalGcash.isNullOrBlank(),
+                                onClick = { consumerOnlineMethod = "gcash" }
+                            ) { Text(if (consumerOnlineMethod == "gcash") "✓ GCash" else "GCash") }
+                            OutlinedButton(
+                                enabled = !consumerPortalMaya.isNullOrBlank(),
+                                onClick = { consumerOnlineMethod = "maya" }
+                            ) { Text(if (consumerOnlineMethod == "maya") "✓ Maya" else "Maya") }
+                        }
+                        OutlinedTextField(
+                            value = consumerTransactionReference,
+                            onValueChange = { consumerTransactionReference = it },
+                            label = { Text("Transaction reference *") },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true
+                        )
+                        Button(
+                            enabled = !submittingConsumerOnlinePayment &&
+                                (if (consumerOnlineMethod == "gcash") !consumerPortalGcash.isNullOrBlank() else !consumerPortalMaya.isNullOrBlank()) &&
+                                consumerTransactionReference.trim().length >= 3 &&
+                                consumerPaymentAmount.toBigDecimalOrNull()?.let {
+                                    it > java.math.BigDecimal.ZERO &&
+                                        it <= (bill.balance.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO)
+                                } == true,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                submittingConsumerOnlinePayment = true
+                                scope.launch {
+                                    try {
+                                        val token = sessions.accessToken() ?: error("Session expired")
+                                        val api = ApiClient.create(ApiConfiguration.BASE_URL).create(ConsumerPortalApi::class.java)
+                                        val response = api.submitOnlinePayment("Bearer $token", ConsumerOnlinePaymentRequest(
+                                            bill_id = bill.bill_id,
+                                            amount = consumerPaymentAmount,
+                                            method = consumerOnlineMethod,
+                                            transaction_reference = consumerTransactionReference.trim()
+                                        ))
+                                        consumerTransactionReference = ""
+                                        selectedConsumerBill = null
+                                        consumerPortalPayments = api.paymentHistory("Bearer $token").items
+                                        consumerPortalStatus = response.message
+                                    } catch (_: Exception) {
+                                        consumerPortalStatus = "Payment submission failed. Check the amount, transaction reference, and connection."
+                                    } finally { submittingConsumerOnlinePayment = false }
+                                }
+                            }
+                        ) { Text(if (submittingConsumerOnlinePayment) "Submitting…" else "Submit payment for Treasurer verification") }
+                    }
+                }
+            }
+            Text("My meter readings", style = MaterialTheme.typography.titleMedium)
+            consumerPortalReadings.forEach { reading ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(reading.period_code, style = MaterialTheme.typography.titleSmall)
+                        Text("Previous: ${reading.previous_reading} · Current: ${reading.current_reading}")
+                        Text("Consumption: ${reading.consumption} m³")
+                        Text("Reading captured: ${reading.captured_at.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                        if (!reading.photo_reference.isNullOrBlank()) {
+                            Text("Meter photo available for this reading.", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            Text("My payment history", style = MaterialTheme.typography.titleMedium)
+            consumerPortalPayments.forEach { payment ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("PHP ${payment.amount} · ${payment.method.uppercase()}", style = MaterialTheme.typography.titleSmall)
+                        Text("Status: ${payment.status.uppercase()} · Ref: ${payment.transaction_reference.orEmpty()}")
+                        if (!payment.verification_note.isNullOrBlank()) Text(payment.verification_note, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        } else {
         Divider()
         if (profile != null && profile?.must_change_password == false) {
             OutlinedButton(
@@ -1247,6 +1413,7 @@ private fun MeterReaderLocalScreen(
                     }
                 }
             }
+        }
         }
     }
 }
