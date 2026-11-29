@@ -188,6 +188,10 @@ private fun MeterReaderLocalScreen(
     var outstandingBills by remember { mutableStateOf<List<OutstandingBillRecord>>(emptyList()) }
     var pendingOnlinePayments by remember { mutableStateOf<List<PendingOnlinePaymentRecord>>(emptyList()) }
     var selectedPaymentBill by remember { mutableStateOf<OutstandingBillRecord?>(null) }
+    var manualPenaltyAmount by remember { mutableStateOf("") }
+    var manualPenaltyReason by remember { mutableStateOf("") }
+    var manualPenaltyStatus by remember { mutableStateOf("") }
+    var savingManualPenalty by remember { mutableStateOf(false) }
     var paymentAmount by remember { mutableStateOf("") }
     var onlinePaymentMethod by remember { mutableStateOf("gcash") }
     var onlineTransactionReference by remember { mutableStateOf("") }
@@ -1231,6 +1235,53 @@ private fun MeterReaderLocalScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Selected bill: ${bill.account_number}", style = MaterialTheme.typography.titleSmall)
                             Text("Outstanding balance: ₱${bill.balance}")
+                            Divider()
+                            Text("Add manual penalty", style = MaterialTheme.typography.titleSmall)
+                            OutlinedTextField(
+                                value = manualPenaltyAmount,
+                                onValueChange = { manualPenaltyAmount = it },
+                                label = { Text("Penalty amount (₱)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+                            OutlinedTextField(
+                                value = manualPenaltyReason,
+                                onValueChange = { manualPenaltyReason = it },
+                                label = { Text("Reason (required)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                minLines = 2
+                            )
+                            Button(
+                                enabled = !savingManualPenalty &&
+                                    manualPenaltyAmount.toBigDecimalOrNull()?.let { it > java.math.BigDecimal.ZERO } == true &&
+                                    manualPenaltyReason.trim().length >= 3 && ApiConfiguration.BASE_URL.isNotBlank(),
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    savingManualPenalty = true
+                                    scope.launch {
+                                        try {
+                                            val token = sessions.accessToken() ?: error("Session expired")
+                                            ApiClient.create(ApiConfiguration.BASE_URL)
+                                                .create(ph.barangaywatersystem.network.BillingApi::class.java)
+                                                .addManualPenalty("Bearer $token", ph.barangaywatersystem.network.ManualBillPenaltyRequest(
+                                                    bill_id = bill.bill_id,
+                                                    amount = manualPenaltyAmount.toBigDecimal().toPlainString(),
+                                                    reason = manualPenaltyReason.trim()
+                                                ))
+                                            outstandingBills = ApiClient.create(ApiConfiguration.BASE_URL)
+                                                .create(PaymentApi::class.java).outstandingBills("Bearer $token").items
+                                            selectedPaymentBill = outstandingBills.firstOrNull { it.bill_id == bill.bill_id }
+                                            manualPenaltyAmount = ""
+                                            manualPenaltyReason = ""
+                                            manualPenaltyStatus = "Manual penalty recorded; outstanding balance refreshed."
+                                        } catch (_: Exception) {
+                                            manualPenaltyStatus = "Could not add penalty. Check billing.configure permission, reason, bill status, and connection."
+                                        } finally { savingManualPenalty = false }
+                                    }
+                                }
+                            ) { Text(if (savingManualPenalty) "Adding…" else "Add penalty to this bill") }
+                            if (manualPenaltyStatus.isNotBlank()) Text(manualPenaltyStatus, style = MaterialTheme.typography.bodySmall)
+
                             OutlinedTextField(
                                 value = paymentAmount,
                                 onValueChange = { paymentAmount = it },
