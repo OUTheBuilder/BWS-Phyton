@@ -28,6 +28,25 @@ class ConsumerOnlinePaymentIn(BaseModel):
     proof_content_type: Literal["image/jpeg", "image/png", "image/webp"] | None = None
 
 
+def _decode_proof_image(encoded: str, content_type: str) -> bytes:
+    if content_type not in {"image/jpeg", "image/png", "image/webp"}:
+        raise HTTPException(422, "Proof image must be JPEG, PNG, or WebP.")
+    try:
+        image = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(422, "Proof image is not valid base64.")
+    if len(image) < 100 or len(image) > 5 * 1024 * 1024:
+        raise HTTPException(422, "Proof image must be between 100 bytes and 5 MB.")
+    valid_signature = (
+        (content_type == "image/jpeg" and image.startswith(b"\\xff\\xd8\\xff")) or
+        (content_type == "image/png" and image.startswith(b"\\x89PNG\\r\\n\\x1a\\n")) or
+        (content_type == "image/webp" and image.startswith(b"RIFF") and image[8:12] == b"WEBP")
+    )
+    if not valid_signature:
+        raise HTTPException(422, "Proof image content does not match its declared type.")
+    return image
+
+
 def _consumer(actor: User, db: Session) -> Consumer:
     if actor.account_type != "consumer" or actor.consumer_id is None or actor.association_id is None:
         raise HTTPException(403, "This feature is available only to a linked consumer account.")
@@ -197,21 +216,7 @@ def submit_consumer_online_payment(
     proof_image = None
     proof_content_type = data.proof_content_type
     if data.proof_image_base64:
-        if proof_content_type not in {"image/jpeg", "image/png", "image/webp"}:
-            raise HTTPException(422, "Proof image must be JPEG, PNG, or WebP.")
-        try:
-            proof_image = base64.b64decode(data.proof_image_base64, validate=True)
-        except (binascii.Error, ValueError):
-            raise HTTPException(422, "Proof image is not valid base64.")
-        if len(proof_image) < 100 or len(proof_image) > 5 * 1024 * 1024:
-            raise HTTPException(422, "Proof image must be between 100 bytes and 5 MB.")
-        valid_signature = (
-            (proof_content_type == "image/jpeg" and proof_image.startswith(b"\\xff\\xd8\\xff")) or
-            (proof_content_type == "image/png" and proof_image.startswith(b"\\x89PNG\\r\\n\\x1a\\n")) or
-            (proof_content_type == "image/webp" and proof_image.startswith(b"RIFF") and proof_image[8:12] == b"WEBP")
-        )
-        if not valid_signature:
-            raise HTTPException(422, "Proof image content does not match its declared type.")
+        proof_image = _decode_proof_image(data.proof_image_base64, proof_content_type)
     elif proof_content_type:
         raise HTTPException(422, "A proof image is required when a content type is supplied.")
 
