@@ -19,6 +19,8 @@ data class ReadingEntity(
     val initialCurrentReading: String? = null,
     val localEditsJson: String = "[]",
     val comment: String? = null,
+    val meterPhotoBase64: String? = null,
+    val meterPhotoContentType: String? = null,
     val syncStatus: String = "PENDING_SYNC",
     val serverReadingId: String? = null,
     val lastError: String? = null,
