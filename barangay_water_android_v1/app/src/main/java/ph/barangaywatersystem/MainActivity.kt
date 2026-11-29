@@ -1225,6 +1225,8 @@ private fun MeterReaderLocalScreen(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = {
                                 selectedPaymentBill = bill
+                                billPenaltyHistory = emptyList()
+                                billPenaltyHistoryStatus = ""
                                 paymentAmount = bill.balance
                                 paymentOperationsStatus = "Selected ${bill.account_number} · ${bill.billing_period_id.take(8)}. Remaining balance ₱${bill.balance}."
                             }
