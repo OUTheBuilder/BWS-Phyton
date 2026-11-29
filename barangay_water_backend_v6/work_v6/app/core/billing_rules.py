@@ -14,3 +14,8 @@ def calculate_overdue_penalty(balance: Decimal, penalty_type: str, penalty_value
     else:
         amount = penalty_value
     return amount.quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def remaining_bill_balance(base_amount: Decimal, penalties: Decimal, paid_amount: Decimal) -> Decimal:
+    """Return the non-negative amount still owed, including penalties."""
+    return max(Decimal(base_amount) + Decimal(penalties) - Decimal(paid_amount), Decimal("0.00"))
