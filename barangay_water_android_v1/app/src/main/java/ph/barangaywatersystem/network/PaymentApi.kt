@@ -5,6 +5,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Path
+import okhttp3.ResponseBody
 
 data class OutstandingBillRecord(
     val bill_id: String,
@@ -44,6 +45,7 @@ data class PendingOnlinePaymentRecord(
     val method: String,
     val transaction_reference: String?,
     val proof_reference: String?,
+    val has_proof_image: Boolean = false,
     val received_at: String?,
     val recorded_by_user_id: String
 )
@@ -84,6 +86,12 @@ data class PaymentReceiptRecord(
 )
 
 interface PaymentApi {
+    @GET("api/v1/payments/{paymentId}/proof")
+    suspend fun getPaymentProof(
+        @Header("Authorization") bearer: String,
+        @Path("paymentId") paymentId: String
+    ): ResponseBody
+
     @GET("api/v1/payments/{paymentId}/receipt")
     suspend fun getReceipt(
         @Header("Authorization") bearer: String,
