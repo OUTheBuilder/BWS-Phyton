@@ -372,7 +372,7 @@ private fun MeterReaderLocalScreen(
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Issue consumer login credentials", style = MaterialTheme.typography.titleSmall)
-                            Text("Consumer account: \${consumer.account_number} · \${consumer.first_name} \${consumer.last_name}")
+                            Text("Consumer account: ${consumer.account_number} · ${consumer.first_name} ${consumer.last_name}")
                             Text("The system generates a one-time temporary password. Give the printed slip privately to the consumer.", style = MaterialTheme.typography.bodySmall)
                             OutlinedTextField(
                                 value = consumerLoginUsername,
@@ -395,7 +395,7 @@ private fun MeterReaderLocalScreen(
                                                 "Bearer $token", consumer.id,
                                                 ConsumerAccountCreateRequest(consumerLoginUsername.trim())
                                             )
-                                            consumerAccountSlip = "BARANGAY WATER SYSTEM\nCONSUMER ACCOUNT SLIP\nAccount number: \${createdLogin.account_number}\nUsername: \${createdLogin.username}\nTemporary password: \${createdLogin.temporary_password}\n\nChange this password after your first login. Keep this slip private."
+                                            consumerAccountSlip = "BARANGAY WATER SYSTEM\nCONSUMER ACCOUNT SLIP\nAccount number: ${createdLogin.account_number}\nUsername: ${createdLogin.username}\nTemporary password: ${createdLogin.temporary_password}\n\nChange this password after your first login. Keep this slip private."
                                             consumerLoginStatus = "Consumer login created. This temporary password is shown only now; print or copy the slip before closing this screen."
                                             createdConsumerForLogin = null
                                         } catch (_: Exception) {
@@ -424,7 +424,7 @@ private fun MeterReaderLocalScreen(
                                     OutlinedButton(
                                         modifier = Modifier.fillMaxWidth(),
                                         onClick = { selectedReceiptPrinter = printer.address }
-                                    ) { Text(if (selectedReceiptPrinter == printer.address) "✓ \${printer.name}" else printer.name) }
+                                    ) { Text(if (selectedReceiptPrinter == printer.address) "✓ ${printer.name}" else printer.name) }
                                 }
                                 if (selectedReceiptPrinter != null) {
                                     Button(
