@@ -165,6 +165,38 @@ def _allocate_payment(db: Session, payment: Payment, bill_id: UUID, association_
     bill.status = "paid" if remaining == 0 else "partially_paid"
 
 
+@router.get("/outstanding-bills")
+def list_outstanding_bills(
+    actor: User = Depends(require_permission("payment.record")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    rows = db.query(Bill, Consumer).join(
+        Consumer, Consumer.id == Bill.consumer_id
+    ).filter(
+        Bill.association_id == association_id,
+        Bill.status.in_(["issued", "partially_paid", "overdue"]),
+    ).order_by(Bill.due_at.asc(), Consumer.account_number.asc()).all()
+    items = []
+    for bill, consumer in rows:
+        paid = db.query(func.coalesce(func.sum(PaymentAllocation.amount_applied), 0)).filter(
+            PaymentAllocation.bill_id == bill.id,
+            PaymentAllocation.association_id == association_id,
+        ).scalar() or Decimal("0.00")
+        balance = Decimal(bill.total_amount) - Decimal(paid)
+        if balance > 0:
+            items.append({
+                "bill_id": str(bill.id), "consumer_id": str(consumer.id),
+                "account_number": consumer.account_number,
+                "consumer_name": f"{consumer.first_name} {consumer.last_name}",
+                "billing_period_id": str(bill.billing_period_id),
+                "total_amount": str(bill.total_amount),
+                "amount_paid": str(paid), "balance": str(balance),
+                "due_at": bill.due_at, "status": bill.status,
+            })
+    return {"items": items}
+
+
 @router.post("/cash", status_code=201)
 def record_cash_payment(
     data: CashPaymentIn,
