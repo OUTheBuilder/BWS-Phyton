@@ -194,6 +194,9 @@ private fun MeterReaderLocalScreen(
     var periodId by remember { mutableStateOf("") }
     var previous by remember { mutableStateOf("") }
     var current by remember { mutableStateOf("") }
+    var meterPhotoBase64 by remember { mutableStateOf<String?>(null) }
+    var meterPhotoContentType by remember { mutableStateOf<String?>(null) }
+    var meterPhotoStatus by remember { mutableStateOf("Meter photo is optional.") }
     var editingReadingId by remember { mutableStateOf<String?>(null) }
     var correctionValue by remember { mutableStateOf("") }
     var correctionReason by remember { mutableStateOf("") }
@@ -227,6 +230,34 @@ private fun MeterReaderLocalScreen(
                 newSelfieStatus = "Could not read the selected selfie photo."
                 newSelfieBase64 = null
                 newSelfieContentType = null
+            }
+        }
+    }
+    val meterPhotoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Unable to read selected photo.")
+                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                if (mime !in setOf("image/jpeg", "image/png", "image/webp")) {
+                    meterPhotoBase64 = null
+                    meterPhotoContentType = null
+                    meterPhotoStatus = "Choose a JPEG, PNG, or WebP meter photo."
+                } else if (bytes.size !in 100..(5 * 1024 * 1024)) {
+                    meterPhotoBase64 = null
+                    meterPhotoContentType = null
+                    meterPhotoStatus = "Meter photo must be between 100 bytes and 5 MB."
+                } else {
+                    meterPhotoBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    meterPhotoContentType = mime
+                    meterPhotoStatus = "Meter photo attached (${bytes.size / 1024} KB). It will sync with this reading."
+                }
+            } catch (_: Exception) {
+                meterPhotoBase64 = null
+                meterPhotoContentType = null
+                meterPhotoStatus = "Could not read the selected meter photo."
             }
         }
     }
@@ -1390,6 +1421,11 @@ private fun MeterReaderLocalScreen(
             OutlinedTextField(periodId, { periodId = it }, label = { Text("Billing period ID (or select above)") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(previous, { previous = it }, label = { Text("Previous reading") }, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(current, { current = it }, label = { Text("Present reading") }, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(
+                onClick = { meterPhotoPicker.launch("image/*") },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(if (meterPhotoBase64 == null) "Attach meter photo (optional)" else "Change attached meter photo") }
+            Text(meterPhotoStatus, style = MaterialTheme.typography.bodySmall)
             val usagePreview = run {
                 val previousValue = previous.toBigDecimalOrNull()
                 val currentValue = current.toBigDecimalOrNull()
@@ -1415,7 +1451,9 @@ private fun MeterReaderLocalScreen(
                             billingPeriodId = periodId.trim(), previousReading = prev.toPlainString(), currentReading = curr.toPlainString(),
                             deviceCapturedAt = OffsetDateTime.now().toString(), deviceKey = sessions.deviceKey(),
                             deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".take(80),
-                            readerUsername = sessions.username().orEmpty()
+                            readerUsername = sessions.username().orEmpty(),
+                            meterPhotoBase64 = meterPhotoBase64,
+                            meterPhotoContentType = meterPhotoContentType
                         )
                         scope.launch {
                             try {
@@ -1425,6 +1463,7 @@ private fun MeterReaderLocalScreen(
                                     dao.insert(row)
                                     if (profile != null && profile?.must_change_password == false) { onQueueSync(); message = "Saved locally and queued for server sync. Check the row status below for the confirmed result." } else { message = "Saved locally. Sign in and complete any required account setup before syncing." }
                                     account = ""; consumerId = ""; periodId = ""; previous = ""; current = ""
+                                    meterPhotoBase64 = null; meterPhotoContentType = null; meterPhotoStatus = "Meter photo is optional."
                                 }
                             } catch (e: Exception) {
                                 message = "Could not save locally: ${e.message ?: "database error"}"
