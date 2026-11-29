@@ -23,6 +23,8 @@ import ph.barangaywatersystem.network.PasswordChangeRequest
 import ph.barangaywatersystem.network.AuthApi
 import ph.barangaywatersystem.network.ConsumerApi
 import ph.barangaywatersystem.network.ConsumerRecord
+import ph.barangaywatersystem.network.BillingPeriodApi
+import ph.barangaywatersystem.network.BillingPeriodRecord
 import ph.barangaywatersystem.network.StaffProfile
 import ph.barangaywatersystem.sync.SyncWorker
 import java.time.OffsetDateTime
@@ -68,6 +70,9 @@ private fun MeterReaderLocalScreen(
     var consumers by remember { mutableStateOf<List<ConsumerRecord>>(emptyList()) }
     var consumerStatus by remember { mutableStateOf("") }
     var loadingConsumers by remember { mutableStateOf(false) }
+    var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
+    var billingPeriodStatus by remember { mutableStateOf("") }
+    var loadingPeriods by remember { mutableStateOf(false) }
 
     var account by remember { mutableStateOf("") }
     var consumerId by remember { mutableStateOf("") }
@@ -244,10 +249,44 @@ private fun MeterReaderLocalScreen(
             }
         }
         Divider()
+        Text("Billing period", style = MaterialTheme.typography.titleMedium)
+        Button(
+            enabled = profile != null && profile?.must_change_password == false && !loadingPeriods && ApiConfiguration.BASE_URL.isNotBlank(),
+            onClick = {
+                loadingPeriods = true
+                billingPeriodStatus = "Loading billing periods…"
+                scope.launch {
+                    try {
+                        val token = sessions.accessToken() ?: error("Session expired")
+                        val response = ApiClient.create(ApiConfiguration.BASE_URL).create(BillingPeriodApi::class.java)
+                            .listBillingPeriods("Bearer $token")
+                        billingPeriods = response.items
+                        billingPeriodStatus = "Loaded ${response.items.size} periods for your association."
+                    } catch (_: Exception) {
+                        billingPeriodStatus = "Could not load periods. Confirm reading.view permission and backend connectivity."
+                    } finally { loadingPeriods = false }
+                }
+            }
+        ) { Text(if (loadingPeriods) "Loading periods…" else "Load billing periods") }
+        if (billingPeriodStatus.isNotBlank()) Text(billingPeriodStatus, style = MaterialTheme.typography.bodySmall)
+        if (billingPeriods.isNotEmpty()) {
+            LazyColumn(Modifier.heightIn(max = 160.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(billingPeriods) { period ->
+                    OutlinedButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            periodId = period.id
+                            billingPeriodStatus = "Selected ${period.period_code} (${period.status})."
+                        }
+                    ) { Text("${period.period_code} · ${period.status}") }
+                }
+            }
+        }
+        Divider()
         Text("Local sample entry", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(account, { account = it }, label = { Text("Test account number") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(consumerId, { consumerId = it }, label = { Text("Consumer ID") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(periodId, { periodId = it }, label = { Text("Billing period ID") }, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(periodId, { periodId = it }, label = { Text("Billing period ID (or select above)") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(previous, { previous = it }, label = { Text("Previous reading") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(current, { current = it }, label = { Text("Present reading") }, modifier = Modifier.fillMaxWidth())
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
