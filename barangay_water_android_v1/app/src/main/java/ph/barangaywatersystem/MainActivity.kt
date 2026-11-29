@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
+import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -113,6 +114,9 @@ private fun MeterReaderLocalScreen(
     var newSitioPurok by remember { mutableStateOf("") }
     var newContactNumber by remember { mutableStateOf("") }
     var newShowMeterPhoto by remember { mutableStateOf(false) }
+    var newSelfieBase64 by remember { mutableStateOf<String?>(null) }
+    var newSelfieContentType by remember { mutableStateOf<String?>(null) }
+    var newSelfieStatus by remember { mutableStateOf("A consumer selfie is required before issuing login credentials.") }
     var creatingConsumer by remember { mutableStateOf(false) }
     var createConsumerStatus by remember { mutableStateOf("") }
     var createdConsumerForLogin by remember { mutableStateOf<ConsumerRecord?>(null) }
@@ -198,6 +202,34 @@ private fun MeterReaderLocalScreen(
     var message by remember { mutableStateOf("Local-only test mode. Use test records only; readings are not uploaded.") }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val consumerSelfiePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Unable to read selected photo.")
+                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                if (mime !in setOf("image/jpeg", "image/png", "image/webp")) {
+                    newSelfieStatus = "Choose a JPEG, PNG, or WebP image."
+                    newSelfieBase64 = null
+                    newSelfieContentType = null
+                } else if (bytes.size !in 100..(5 * 1024 * 1024)) {
+                    newSelfieStatus = "Selfie image must be between 100 bytes and 5 MB."
+                    newSelfieBase64 = null
+                    newSelfieContentType = null
+                } else {
+                    newSelfieBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    newSelfieContentType = mime
+                    newSelfieStatus = "Selfie selected (${bytes.size / 1024} KB). It will be stored privately for authorized association staff."
+                }
+            } catch (_: Exception) {
+                newSelfieStatus = "Could not read the selected selfie photo."
+                newSelfieBase64 = null
+                newSelfieContentType = null
+            }
+        }
+    }
     val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -503,13 +535,19 @@ private fun MeterReaderLocalScreen(
                 OutlinedTextField(newAddress, { newAddress = it }, label = { Text("Full address *") }, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(newSitioPurok, { newSitioPurok = it }, label = { Text("Sitio / Purok") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(newContactNumber, { newContactNumber = it }, label = { Text("Contact number") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                OutlinedButton(
+                    onClick = { consumerSelfiePicker.launch("image/*") },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (newSelfieBase64 == null) "Select required consumer selfie" else "Change selected selfie photo") }
+                Text(newSelfieStatus, style = MaterialTheme.typography.bodySmall)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Checkbox(checked = newShowMeterPhoto, onCheckedChange = { newShowMeterPhoto = it })
                     Text("Allow this consumer to view meter-reading photos", modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
                 }
                 Button(
                     enabled = !creatingConsumer && newAccountNumber.isNotBlank() &&
-                        newFirstName.isNotBlank() && newLastName.isNotBlank() && newAddress.isNotBlank(),
+                        newFirstName.isNotBlank() && newLastName.isNotBlank() && newAddress.isNotBlank() &&
+                        newSelfieBase64 != null && newSelfieContentType != null,
                     onClick = {
                         creatingConsumer = true
                         createConsumerStatus = "Creating consumer account…"
@@ -525,7 +563,9 @@ private fun MeterReaderLocalScreen(
                                     address = newAddress.trim(),
                                     sitio_purok = newSitioPurok.trim().ifBlank { null },
                                     contact_number = newContactNumber.trim().ifBlank { null },
-                                    show_meter_photo = newShowMeterPhoto
+                                    show_meter_photo = newShowMeterPhoto,
+                                    selfie_image_base64 = newSelfieBase64,
+                                    selfie_content_type = newSelfieContentType
                                 ))
                                 consumers = api.listConsumers("Bearer $token", limit = 100).items
                                 createdConsumerForLogin = created
@@ -533,7 +573,7 @@ private fun MeterReaderLocalScreen(
                                 consumerLoginStatus = "Consumer record created. You can now issue an individual consumer login."
                                 consumerAccountSlip = ""
                                 newAccountNumber = ""; newFirstName = ""; newMiddleName = ""
-                                newLastName = ""; newAddress = ""; newSitioPurok = ""; newContactNumber = ""; newShowMeterPhoto = false
+                                newLastName = ""; newAddress = ""; newSitioPurok = ""; newContactNumber = ""; newShowMeterPhoto = false; newSelfieBase64 = null; newSelfieContentType = null; newSelfieStatus = "A consumer selfie is required before issuing login credentials."
                                 createConsumerStatus = "Created ${created.account_number} successfully in this association."
                             } catch (e: Exception) {
                                 createConsumerStatus = "Could not create account. Check required fields, duplicate account number, backend connection, and consumer.manage permission."
