@@ -55,7 +55,7 @@ class SessionStore(context: Context) {
     }
 
     fun clear() {
-        preferences.edit().clear().apply()
+        preferences.edit().remove(KEY_TOKEN).remove(KEY_IV).remove(KEY_USERNAME).apply()
     }
 
     private fun encrypt(value: String): Pair<ByteArray, ByteArray> {
