@@ -402,8 +402,8 @@ private fun MeterReaderLocalScreen(
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Submit online payment · ${bill.period_code}", style = MaterialTheme.typography.titleSmall)
                         Text("Pay directly to your association's registered account. Your payment remains pending until the Treasurer verifies it.", style = MaterialTheme.typography.bodySmall)
-                        Text("GCash: \${consumerPortalGcash ?: "Not configured"}")
-                        Text("Maya: \${consumerPortalMaya ?: "Not configured"}")
+                        Text("GCash: ${consumerPortalGcash ?: "Not configured"}")
+                        Text("Maya: ${consumerPortalMaya ?: "Not configured"}")
                         OutlinedTextField(
                             value = consumerPaymentAmount,
                             onValueChange = { consumerPaymentAmount = it },
@@ -534,7 +534,7 @@ private fun MeterReaderLocalScreen(
                                 consumerAccountSlip = ""
                                 newAccountNumber = ""; newFirstName = ""; newMiddleName = ""
                                 newLastName = ""; newAddress = ""; newSitioPurok = ""; newContactNumber = ""; newShowMeterPhoto = false
-                                createConsumerStatus = "Created \${created.account_number} successfully in this association."
+                                createConsumerStatus = "Created ${created.account_number} successfully in this association."
                             } catch (e: Exception) {
                                 createConsumerStatus = "Could not create account. Check required fields, duplicate account number, backend connection, and consumer.manage permission."
                             } finally { creatingConsumer = false }
