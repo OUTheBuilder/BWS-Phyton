@@ -157,6 +157,18 @@ def create_association_role(association_id: UUID, data: RoleCreate,
     return {"id": str(role.id), "name": role.name, "association_id": str(association_id)}
 
 
+
+@router.get("/associations/{association_id}/roles")
+def list_association_roles(association_id: UUID, actor: User = Depends(get_current_user),
+                           db: Session = Depends(get_db)):
+    _require_type(actor, "association_admin")
+    if actor.association_id != association_id:
+        raise HTTPException(403, "You can view roles only inside your own association.")
+    roles = (db.query(Role)
+             .filter(Role.scope == "association", Role.association_id == association_id)
+             .order_by(Role.name).all())
+    return [{"id": str(role.id), "name": role.name} for role in roles]
+
 @router.put("/roles/{role_id}/permissions")
 def replace_role_permissions(role_id: UUID, data: PermissionUpdate,
                              actor: User = Depends(get_current_user), db: Session = Depends(get_db)):
