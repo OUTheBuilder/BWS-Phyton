@@ -448,13 +448,13 @@ private fun MeterReaderLocalScreen(
                 singleLine = true
             )
             Button(
-                enabled = !loggingIn && username.isNotBlank() && password.isNotEmpty() && ApiConfiguration.BASE_URL.isNotBlank(),
+                enabled = !loggingIn && username.isNotBlank() && password.isNotEmpty() && backendBaseUrl.isNotBlank(),
                 onClick = {
                     loggingIn = true
                     loginMessage = "Signing in…"
                     scope.launch {
                         try {
-                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(AuthApi::class.java)
+                            val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
                             val token = api.login(username.trim(), password)
                             val bearer = "Bearer ${token.access_token}"
                             val staff = api.me(bearer)
@@ -475,7 +475,7 @@ private fun MeterReaderLocalScreen(
                 }
             ) { Text(if (loggingIn) "Signing in…" else "Sign in") }
             Text(
-                if (ApiConfiguration.BASE_URL.isBlank()) {
+                if (backendBaseUrl.isBlank()) {
                     "Backend URL is not configured in this build. Local sample mode remains available."
                 } else loginMessage,
                 style = MaterialTheme.typography.bodySmall
@@ -485,13 +485,13 @@ private fun MeterReaderLocalScreen(
             Text("Association: ${profile?.association_id ?: "Not assigned"}")
             if (profile?.account_type != "consumer") {
             Button(
-                enabled = !enrolling && !profile!!.must_change_password && ApiConfiguration.BASE_URL.isNotBlank(),
+                enabled = !enrolling && !profile!!.must_change_password && backendBaseUrl.isNotBlank(),
                 onClick = {
                     enrolling = true
                     deviceStatus = "Requesting device enrollment…"
                     scope.launch {
                         try {
-                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(AuthApi::class.java)
+                            val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
                             val token = sessions.accessToken() ?: error("Session expired")
                             val response = api.enrollDevice(
                                 "Bearer $token",
@@ -516,12 +516,12 @@ private fun MeterReaderLocalScreen(
                 OutlinedTextField(currentPassword, { currentPassword = it }, label = { Text("Current / temporary password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(newPassword, { newPassword = it }, label = { Text("New password (at least 12 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(confirmPassword, { confirmPassword = it }, label = { Text("Confirm new password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Button(enabled = !changingPassword && currentPassword.isNotEmpty() && newPassword.length >= 12 && newPassword == confirmPassword && newPassword != currentPassword && ApiConfiguration.BASE_URL.isNotBlank(), onClick = {
+                Button(enabled = !changingPassword && currentPassword.isNotEmpty() && newPassword.length >= 12 && newPassword == confirmPassword && newPassword != currentPassword && backendBaseUrl.isNotBlank(), onClick = {
                     changingPassword = true
                     passwordStatus = "Updating password…"
                     scope.launch {
                         try {
-                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(AuthApi::class.java)
+                            val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
                             val token = sessions.accessToken() ?: error("Session expired")
                             api.changePassword("Bearer $token", PasswordChangeRequest(currentPassword, newPassword))
                             profile = api.me("Bearer $token")
@@ -545,7 +545,7 @@ private fun MeterReaderLocalScreen(
         if (profile?.account_type == "consumer") {
             Text("My water account", style = MaterialTheme.typography.titleMedium)
             Button(
-                enabled = !loadingConsumerPortal && !profile!!.must_change_password && ApiConfiguration.BASE_URL.isNotBlank(),
+                enabled = !loadingConsumerPortal && !profile!!.must_change_password && backendBaseUrl.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     loadingConsumerPortal = true
@@ -553,7 +553,7 @@ private fun MeterReaderLocalScreen(
                     scope.launch {
                         try {
                             val token = sessions.accessToken() ?: error("Session expired")
-                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(ConsumerPortalApi::class.java)
+                            val api = ApiClient.create(backendBaseUrl).create(ConsumerPortalApi::class.java)
                             consumerPortalProfile = api.profile("Bearer $token")
                             consumerPortalBills = api.bills("Bearer $token").items
                             consumerPortalReadings = api.readings("Bearer $token").items
@@ -650,7 +650,7 @@ private fun MeterReaderLocalScreen(
                                 scope.launch {
                                     try {
                                         val token = sessions.accessToken() ?: error("Session expired")
-                                        val api = ApiClient.create(ApiConfiguration.BASE_URL).create(ConsumerPortalApi::class.java)
+                                        val api = ApiClient.create(backendBaseUrl).create(ConsumerPortalApi::class.java)
                                         val response = api.submitOnlinePayment("Bearer $token", ConsumerOnlinePaymentRequest(
                                             bill_id = bill.bill_id,
                                             amount = consumerPaymentAmount,
@@ -692,7 +692,7 @@ private fun MeterReaderLocalScreen(
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val bytes = ApiClient.create(ApiConfiguration.BASE_URL)
+                                            val bytes = ApiClient.create(backendBaseUrl)
                                                 .create(ConsumerPortalApi::class.java)
                                                 .meterPhoto("Bearer $token", reading.reading_id).bytes()
                                             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
@@ -757,7 +757,7 @@ private fun MeterReaderLocalScreen(
                         scope.launch {
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
-                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(ConsumerApi::class.java)
+                                val api = ApiClient.create(backendBaseUrl).create(ConsumerApi::class.java)
                                 val created = api.createConsumer("Bearer $token", ConsumerCreateRequest(
                                     account_number = newAccountNumber.trim(),
                                     first_name = newFirstName.trim(),
@@ -807,7 +807,7 @@ private fun MeterReaderLocalScreen(
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(ConsumerApi::class.java)
+                                            val api = ApiClient.create(backendBaseUrl).create(ConsumerApi::class.java)
                                             val createdLogin = api.createConsumerAccount(
                                                 "Bearer $token", consumer.id,
                                                 ConsumerAccountCreateRequest(consumerLoginUsername.trim())
@@ -869,14 +869,14 @@ private fun MeterReaderLocalScreen(
         }
         Text("Association consumers", style = MaterialTheme.typography.titleMedium)
         Button(
-            enabled = profile != null && profile?.must_change_password == false && !loadingConsumers && ApiConfiguration.BASE_URL.isNotBlank(),
+            enabled = profile != null && profile?.must_change_password == false && !loadingConsumers && backendBaseUrl.isNotBlank(),
             onClick = {
                 loadingConsumers = true
                 consumerStatus = "Loading consumers…"
                 scope.launch {
                     try {
                         val token = sessions.accessToken() ?: error("Session expired")
-                        val result = ApiClient.create(ApiConfiguration.BASE_URL).create(ConsumerApi::class.java)
+                        val result = ApiClient.create(backendBaseUrl).create(ConsumerApi::class.java)
                             .listConsumers("Bearer $token", limit = 100)
                         consumers = result.items
                         consumerStatus = "Loaded ${result.items.size} consumer records from your association."
@@ -942,7 +942,7 @@ private fun MeterReaderLocalScreen(
                         scope.launch {
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
-                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
                                 val associationId = profile?.association_id ?: error("No association assigned")
                                 associationRoles = api.listRoles("Bearer $token", associationId).filter { it.name != "Association Admin" }
                                 associationStaff = api.listStaff("Bearer $token")
@@ -967,7 +967,7 @@ private fun MeterReaderLocalScreen(
                     singleLine = true
                 )
                 Button(
-                    enabled = !creatingRole && newRoleName.trim().length >= 2 && ApiConfiguration.BASE_URL.isNotBlank(),
+                    enabled = !creatingRole && newRoleName.trim().length >= 2 && backendBaseUrl.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         creatingRole = true
@@ -975,7 +975,7 @@ private fun MeterReaderLocalScreen(
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
                                 val associationId = profile?.association_id ?: error("No association assigned")
-                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
                                 val requestedRoleName = newRoleName.trim()
                                 val createdRole = api.createRole("Bearer $token", associationId, AssociationRoleCreateRequest(requestedRoleName))
                                 associationRoles = api.listRoles("Bearer $token", associationId).filter { it.name != "Association Admin" }
@@ -1008,7 +1008,7 @@ private fun MeterReaderLocalScreen(
                                 scope.launch {
                                     try {
                                         val token = sessions.accessToken() ?: error("Session expired")
-                                        val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                        val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
                                         permissionCatalog = api.permissionCatalog("Bearer $token")
                                         selectedRolePermissions = api.getRolePermissions("Bearer $token", role.id).permission_codes.toSet()
                                     } catch (_: Exception) {
@@ -1056,7 +1056,7 @@ private fun MeterReaderLocalScreen(
                                         scope.launch {
                                             try {
                                                 val token = sessions.accessToken() ?: error("Session expired")
-                                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                                val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
                                                 api.replaceRolePermissions(
                                                     "Bearer $token",
                                                     selectedStaffRoleId,
@@ -1082,7 +1082,7 @@ private fun MeterReaderLocalScreen(
                         enabled = !creatingStaff && newStaffUsername.trim().length >= 4 &&
                             newStaffPassword.length >= 12 && newStaffFirstName.isNotBlank() &&
                             newStaffLastName.isNotBlank() && selectedStaffRoleId.isNotBlank() &&
-                            ApiConfiguration.BASE_URL.isNotBlank(),
+                            backendBaseUrl.isNotBlank(),
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             creatingStaff = true
@@ -1090,7 +1090,7 @@ private fun MeterReaderLocalScreen(
                             scope.launch {
                                 try {
                                     val token = sessions.accessToken() ?: error("Session expired")
-                                    val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                    val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
                                     val created = api.createStaff("Bearer $token", StaffCreateRequest(
                                         username = newStaffUsername.trim(),
                                         temporary_password = newStaffPassword,
@@ -1152,7 +1152,7 @@ private fun MeterReaderLocalScreen(
                             scope.launch {
                                 try {
                                     val token = sessions.accessToken() ?: error("Session expired")
-                                    val api = ApiClient.create(ApiConfiguration.BASE_URL).create(StaffApi::class.java)
+                                    val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
                                     api.deactivateStaff("Bearer $token", target.id)
                                     associationStaff = api.listStaff("Bearer $token")
                                     staffStatus = "Deactivated ${target.username}. Existing audit records were preserved."
@@ -1184,7 +1184,7 @@ private fun MeterReaderLocalScreen(
                         scope.launch {
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
-                                val settings = ApiClient.create(ApiConfiguration.BASE_URL)
+                                val settings = ApiClient.create(backendBaseUrl)
                                     .create(PaymentSettingsApi::class.java)
                                     .getAccountSettings("Bearer $token")
                                 gcashAccountNumber = settings.gcash_number.orEmpty()
@@ -1215,7 +1215,7 @@ private fun MeterReaderLocalScreen(
                     singleLine = true
                 )
                 Button(
-                    enabled = !loadingPaymentSettings && !savingPaymentSettings && ApiConfiguration.BASE_URL.isNotBlank(),
+                    enabled = !loadingPaymentSettings && !savingPaymentSettings && backendBaseUrl.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         savingPaymentSettings = true
@@ -1223,7 +1223,7 @@ private fun MeterReaderLocalScreen(
                         scope.launch {
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
-                                ApiClient.create(ApiConfiguration.BASE_URL)
+                                ApiClient.create(backendBaseUrl)
                                     .create(PaymentSettingsApi::class.java)
                                     .updateAccountSettings(
                                         "Bearer $token",
@@ -1256,7 +1256,7 @@ private fun MeterReaderLocalScreen(
                         scope.launch {
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
-                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
                                 outstandingBills = api.outstandingBills("Bearer $token").items
                                 try {
                                     pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
@@ -1316,21 +1316,21 @@ private fun MeterReaderLocalScreen(
                             Button(
                                 enabled = !savingManualPenalty &&
                                     manualPenaltyAmount.toBigDecimalOrNull()?.let { it > java.math.BigDecimal.ZERO } == true &&
-                                    manualPenaltyReason.trim().length >= 3 && ApiConfiguration.BASE_URL.isNotBlank(),
+                                    manualPenaltyReason.trim().length >= 3 && backendBaseUrl.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = {
                                     savingManualPenalty = true
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            ApiClient.create(ApiConfiguration.BASE_URL)
+                                            ApiClient.create(backendBaseUrl)
                                                 .create(ph.barangaywatersystem.network.BillingApi::class.java)
                                                 .addManualPenalty("Bearer $token", ph.barangaywatersystem.network.ManualBillPenaltyRequest(
                                                     bill_id = bill.bill_id,
                                                     amount = manualPenaltyAmount.toBigDecimal().toPlainString(),
                                                     reason = manualPenaltyReason.trim()
                                                 ))
-                                            outstandingBills = ApiClient.create(ApiConfiguration.BASE_URL)
+                                            outstandingBills = ApiClient.create(backendBaseUrl)
                                                 .create(PaymentApi::class.java).outstandingBills("Bearer $token").items
                                             selectedPaymentBill = outstandingBills.firstOrNull { it.bill_id == bill.bill_id }
                                             manualPenaltyAmount = ""
@@ -1344,14 +1344,14 @@ private fun MeterReaderLocalScreen(
                             ) { Text(if (savingManualPenalty) "Adding…" else "Add penalty to this bill") }
                             if (manualPenaltyStatus.isNotBlank()) Text(manualPenaltyStatus, style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(
-                                enabled = !loadingBillPenaltyHistory && ApiConfiguration.BASE_URL.isNotBlank(),
+                                enabled = !loadingBillPenaltyHistory && backendBaseUrl.isNotBlank(),
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = {
                                     loadingBillPenaltyHistory = true
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val result = ApiClient.create(ApiConfiguration.BASE_URL)
+                                            val result = ApiClient.create(backendBaseUrl)
                                                 .create(ph.barangaywatersystem.network.BillingApi::class.java)
                                                 .listBillPenalties("Bearer $token", bill.bill_id)
                                             billPenaltyHistory = result.items
@@ -1382,7 +1382,7 @@ private fun MeterReaderLocalScreen(
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                            val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
                                             val recorded = api.recordCashPayment("Bearer $token", CashPaymentRequest(bill.consumer_id, bill.bill_id, paymentAmount))
                                             val receipt = api.getReceipt("Bearer $token", recorded.payment_id)
                                             paymentReceiptText = buildString {
@@ -1429,7 +1429,7 @@ private fun MeterReaderLocalScreen(
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                            val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
                                             api.addOnlinePaymentForVerification("Bearer $token", OnlinePaymentEntryRequest(
                                                 consumer_id = bill.consumer_id,
                                                 amount = paymentAmount,
@@ -1467,7 +1467,7 @@ private fun MeterReaderLocalScreen(
                                         scope.launch {
                                             try {
                                                 val token = sessions.accessToken() ?: error("Session expired")
-                                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                                val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
                                                 val bytes = api.getPaymentProof("Bearer $token", pending.payment_id).bytes()
                                                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                                                     ?: error("The uploaded screenshot could not be displayed.")
@@ -1501,7 +1501,7 @@ private fun MeterReaderLocalScreen(
                                             scope.launch {
                                                 try {
                                                     val token = sessions.accessToken() ?: error("Session expired")
-                                                    val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                                    val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
                                                     api.verifyOnlinePayment("Bearer $token", pending.payment_id, PaymentVerificationRequest(true, bill.bill_id, "Transfer checked and confirmed by treasurer."))
                                                     val receipt = api.getReceipt("Bearer $token", pending.payment_id)
                                                     paymentReceiptText = buildString {
@@ -1535,7 +1535,7 @@ private fun MeterReaderLocalScreen(
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                            val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
                                             api.verifyOnlinePayment("Bearer $token", pending.payment_id, PaymentVerificationRequest(false, null, "Transfer could not be verified."))
                                             pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
                                             paymentOperationsStatus = "Online payment rejected. The record and reviewer remain in the audit history."
@@ -1606,13 +1606,13 @@ private fun MeterReaderLocalScreen(
             Divider()
             Text("Overdue penalty controls", style = MaterialTheme.typography.titleMedium)
             OutlinedButton(
-                enabled = !savingPenaltySettings && ApiConfiguration.BASE_URL.isNotBlank(),
+                enabled = !savingPenaltySettings && backendBaseUrl.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     scope.launch {
                         try {
                             val token = sessions.accessToken() ?: error("Session expired")
-                            val settings = ApiClient.create(ApiConfiguration.BASE_URL).create(ph.barangaywatersystem.network.BillingApi::class.java).getPenaltySettings("Bearer $token")
+                            val settings = ApiClient.create(backendBaseUrl).create(ph.barangaywatersystem.network.BillingApi::class.java).getPenaltySettings("Bearer $token")
                             penaltyGraceDays = settings.grace_period_days.toString()
                             penaltyType = settings.penalty_type
                             penaltyValue = settings.penalty_value
@@ -1632,14 +1632,14 @@ private fun MeterReaderLocalScreen(
             Button(
                 enabled = !savingPenaltySettings && penaltyGraceDays.toIntOrNull()?.let { it in 0..365 } == true &&
                     penaltyValue.toBigDecimalOrNull()?.let { it >= java.math.BigDecimal.ZERO && (penaltyType != "percentage" || it <= java.math.BigDecimal("100")) } == true &&
-                    ApiConfiguration.BASE_URL.isNotBlank(),
+                    backendBaseUrl.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     savingPenaltySettings = true
                     scope.launch {
                         try {
                             val token = sessions.accessToken() ?: error("Session expired")
-                            ApiClient.create(ApiConfiguration.BASE_URL).create(ph.barangaywatersystem.network.BillingApi::class.java)
+                            ApiClient.create(backendBaseUrl).create(ph.barangaywatersystem.network.BillingApi::class.java)
                                 .updatePenaltySettings("Bearer $token", ph.barangaywatersystem.network.BillingPenaltySettingsUpdate(
                                     penaltyGraceDays.toInt(), penaltyType, penaltyValue.toBigDecimal().toPlainString()
                                 ))
@@ -1655,14 +1655,14 @@ private fun MeterReaderLocalScreen(
         Divider()
         Text("Billing period", style = MaterialTheme.typography.titleMedium)
         Button(
-            enabled = profile != null && profile?.must_change_password == false && !loadingPeriods && ApiConfiguration.BASE_URL.isNotBlank(),
+            enabled = profile != null && profile?.must_change_password == false && !loadingPeriods && backendBaseUrl.isNotBlank(),
             onClick = {
                 loadingPeriods = true
                 billingPeriodStatus = "Loading billing periods…"
                 scope.launch {
                     try {
                         val token = sessions.accessToken() ?: error("Session expired")
-                        val response = ApiClient.create(ApiConfiguration.BASE_URL).create(BillingPeriodApi::class.java)
+                        val response = ApiClient.create(backendBaseUrl).create(BillingPeriodApi::class.java)
                             .listBillingPeriods("Bearer $token")
                         billingPeriods = response.items
                         billingPeriodStatus = "Loaded ${response.items.size} periods for your association."
@@ -1688,14 +1688,14 @@ private fun MeterReaderLocalScreen(
         }
         if (periodId.isNotBlank()) {
             Button(
-                enabled = profile != null && profile?.must_change_password == false && !loadingOutstanding && ApiConfiguration.BASE_URL.isNotBlank(),
+                enabled = profile != null && profile?.must_change_password == false && !loadingOutstanding && backendBaseUrl.isNotBlank(),
                 onClick = {
                     loadingOutstanding = true
                     outstandingStatus = "Loading outstanding readings…"
                     scope.launch {
                         try {
                             val token = sessions.accessToken() ?: error("Session expired")
-                            outstandingConsumers = ApiClient.create(ApiConfiguration.BASE_URL).create(OutstandingReadingsApi::class.java)
+                            outstandingConsumers = ApiClient.create(backendBaseUrl).create(OutstandingReadingsApi::class.java)
                                 .listOutstanding("Bearer $token", periodId)
                             outstandingStatus = "Found ${outstandingConsumers.size} outstanding readings in this period."
                         } catch (_: Exception) {
