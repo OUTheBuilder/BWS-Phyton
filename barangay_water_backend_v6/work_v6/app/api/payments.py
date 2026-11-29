@@ -2,7 +2,7 @@ import re
 from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Literal
-from uuid import UUID
+from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func
@@ -213,11 +213,17 @@ def record_cash_payment(
         if existing:
             if existing.consumer_id != data.consumer_id or existing.amount != data.amount or existing.method != "cash":
                 raise HTTPException(409, "This payment transaction ID was already used for a different payment.")
+            allocation = db.query(PaymentAllocation).filter(
+                PaymentAllocation.payment_id == existing.id,
+                PaymentAllocation.association_id == association_id,
+            ).first()
+            if allocation is None or allocation.bill_id != data.bill_id:
+                raise HTTPException(409, "This payment transaction ID was already allocated to a different bill.")
             return {"payment_id": str(existing.id), "status": existing.status,
                     "method": existing.method, "amount": str(existing.amount),
                     "recorded_by_user_id": str(existing.recorded_by_user_id)}
     payment = Payment(
-        client_transaction_id=data.client_transaction_id or __import__("uuid").uuid4(),
+        client_transaction_id=data.client_transaction_id or uuid4(),
         association_id=association_id, consumer_id=data.consumer_id,
         recorded_by_user_id=actor.id, amount=data.amount,
         method="cash", status="confirmed", device_captured_at=datetime.now(timezone.utc),
