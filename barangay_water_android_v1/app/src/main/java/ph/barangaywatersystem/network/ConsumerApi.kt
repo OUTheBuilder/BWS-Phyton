@@ -29,6 +29,18 @@ data class ConsumerCreateRequest(
     val contact_number: String? = null
 )
 
+data class ConsumerAccountCreateRequest(val username: String? = null)
+
+data class ConsumerAccountCreatedRecord(
+    val user_id: String,
+    val consumer_id: String,
+    val account_number: String,
+    val username: String,
+    val temporary_password: String,
+    val must_change_password: Boolean,
+    val message: String
+)
+
 data class ConsumerListResponse(
     val items: List<ConsumerRecord>,
     val limit: Int,
