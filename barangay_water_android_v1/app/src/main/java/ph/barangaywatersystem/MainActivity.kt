@@ -29,6 +29,8 @@ import ph.barangaywatersystem.network.OutstandingReadingsApi
 import ph.barangaywatersystem.network.OutstandingReadingConsumer
 import ph.barangaywatersystem.network.StaffProfile
 import ph.barangaywatersystem.sync.SyncWorker
+import org.json.JSONArray
+import org.json.JSONObject
 import java.time.OffsetDateTime
 import java.util.UUID
 
@@ -87,6 +89,10 @@ private fun MeterReaderLocalScreen(
     var periodId by remember { mutableStateOf("") }
     var previous by remember { mutableStateOf("") }
     var current by remember { mutableStateOf("") }
+    var editingReadingId by remember { mutableStateOf<String?>(null) }
+    var correctionValue by remember { mutableStateOf("") }
+    var correctionReason by remember { mutableStateOf("") }
+    var correctionMessage by remember { mutableStateOf("") }
     var showLocalSample by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Local-only test mode. Use test records only; readings are not uploaded.") }
     val scope = rememberCoroutineScope()
