@@ -1,9 +1,12 @@
 package ph.barangaywatersystem
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 private val ForestGreen = Color(0xFF0B2119)
 private val DeepForest = Color(0xFF123127)
@@ -33,10 +36,19 @@ private val BwsColorScheme = darkColorScheme(
     onError = Color(0xFF690005)
 )
 
+private val BwsShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp)
+)
+
 @Composable
 fun BwsTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = BwsColorScheme,
+        shapes = BwsShapes,
         content = content
     )
 }
