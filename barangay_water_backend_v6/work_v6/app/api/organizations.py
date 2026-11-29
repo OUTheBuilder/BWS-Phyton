@@ -33,7 +33,7 @@ class RoleCreate(BaseModel):
     name: str = Field(min_length=2, max_length=80)
 
 class PermissionUpdate(BaseModel):
-    permission_codes: list[str] = Field(min_length=1, max_length=100)
+    permission_codes: list[str] = Field(max_length=100)
 
 
 def _require_type(user: User, *types: str):
@@ -192,6 +192,8 @@ def replace_role_permissions(role_id: UUID, data: PermissionUpdate,
     role = db.query(Role).filter(Role.id == role_id, Role.scope == "association",
                                  Role.association_id == actor.association_id).first()
     if not role: raise HTTPException(404, "Role not found in your association.")
+    if role.name == "Association Admin":
+        raise HTTPException(403, "The Association Admin role is protected and cannot be edited here.")
     unknown = sorted(set(data.permission_codes) - set(PERMISSION_CATALOG))
     if unknown: raise HTTPException(400, f"Unknown or non-grantable permissions: {', '.join(unknown)}")
     for code, description in PERMISSION_CATALOG.items():
