@@ -13,7 +13,7 @@ from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.identity import User, Role, RolePermission, Permission, UserRole
 from app.models.organization import Association
-from app.models.operations import AssociationPaymentSettings, AssociationBillingSettings, AuditLog, Payment, PaymentAllocation, Bill, BillPenalty, Consumer, BillingPeriod
+from app.models.operations import AssociationPaymentSettings, AuditLog, Payment, PaymentAllocation, Bill, BillPenalty, Consumer, BillingPeriod
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -186,112 +186,6 @@ def _allocate_payment(db: Session, payment: Payment, bill_id: UUID, association_
     remaining = balance - payment.amount
     bill.status = "paid" if remaining == 0 else ("overdue" if bill.status == "overdue" else "partially_paid")
 
-
-
-class BillingSettingsIn(BaseModel):
-    grace_period_days: int = Field(ge=0, le=365)
-    penalty_type: Literal["flat", "percentage"]
-    penalty_value: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
-
-
-class ManualPenaltyIn(BaseModel):
-    bill_id: UUID
-    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
-    description: str = Field(min_length=3, max_length=500)
-
-
-@router.get("/billing-settings")
-def get_billing_settings(
-    actor: User = Depends(require_permission("billing.view")),
-    db: Session = Depends(get_db),
-):
-    association_id = _association_id(actor)
-    settings = db.query(AssociationBillingSettings).filter(
-        AssociationBillingSettings.association_id == association_id
-    ).first()
-    return {
-        "grace_period_days": settings.grace_period_days if settings else 0,
-        "penalty_type": settings.penalty_type if settings else "flat",
-        "penalty_value": str(settings.penalty_value) if settings else "0.00",
-        "updated_at": settings.updated_at if settings else None,
-    }
-
-
-@router.put("/billing-settings")
-def update_billing_settings(
-    data: BillingSettingsIn,
-    actor: User = Depends(require_permission("billing.configure")),
-    db: Session = Depends(get_db),
-):
-    association_id = _association_id(actor)
-    settings = db.query(AssociationBillingSettings).filter(
-        AssociationBillingSettings.association_id == association_id
-    ).first()
-    if settings is None:
-        settings = AssociationBillingSettings(association_id=association_id)
-        db.add(settings)
-    settings.grace_period_days = data.grace_period_days
-    settings.penalty_type = data.penalty_type
-    settings.penalty_value = data.penalty_value
-    settings.updated_by_user_id = actor.id
-    db.add(AuditLog(
-        association_id=association_id, actor_user_id=actor.id,
-        action="billing.settings.update", entity_type="association_billing_settings",
-        entity_id=str(association_id),
-        change_summary=f"Grace period {data.grace_period_days} days; penalty {data.penalty_type} {data.penalty_value}.",
-    ))
-    db.commit()
-    db.refresh(settings)
-    return {
-        "grace_period_days": settings.grace_period_days,
-        "penalty_type": settings.penalty_type,
-        "penalty_value": str(settings.penalty_value),
-        "updated_at": settings.updated_at,
-    }
-
-
-@router.post("/manual-penalties", status_code=201)
-def add_manual_penalty(
-    data: ManualPenaltyIn,
-    actor: User = Depends(require_permission("billing.configure")),
-    db: Session = Depends(get_db),
-):
-    association_id = _association_id(actor)
-    bill = db.query(Bill).filter(
-        Bill.id == data.bill_id, Bill.association_id == association_id,
-        Bill.status.in_(["issued", "partially_paid", "overdue"]),
-    ).first()
-    if bill is None:
-        raise HTTPException(404, "Unpaid bill not found in your association.")
-    paid = db.query(func.coalesce(func.sum(PaymentAllocation.amount_applied), 0)).filter(
-        PaymentAllocation.bill_id == bill.id,
-        PaymentAllocation.association_id == association_id,
-    ).scalar() or Decimal("0.00")
-    penalties = db.query(func.coalesce(func.sum(BillPenalty.amount), 0)).filter(
-        BillPenalty.bill_id == bill.id,
-        BillPenalty.association_id == association_id,
-    ).scalar() or Decimal("0.00")
-    if Decimal(bill.total_amount) + Decimal(penalties) - Decimal(paid) <= 0:
-        raise HTTPException(409, "This bill has no outstanding balance.")
-    penalty = BillPenalty(
-        association_id=association_id, bill_id=bill.id, amount=data.amount,
-        penalty_type="manual", description=data.description.strip(),
-        created_by_user_id=actor.id,
-    )
-    db.add(penalty)
-    db.flush()
-    db.add(AuditLog(
-        association_id=association_id, actor_user_id=actor.id,
-        action="billing.penalty.manual_add", entity_type="bill_penalty",
-        entity_id=str(penalty.id),
-        change_summary=f"Manual penalty {data.amount:.2f} added to bill {bill.id}: {data.description.strip()}",
-    ))
-    db.commit()
-    return {
-        "penalty_id": str(penalty.id), "bill_id": str(bill.id),
-        "amount": str(penalty.amount), "penalty_type": penalty.penalty_type,
-        "description": penalty.description, "created_by_user_id": str(actor.id),
-    }
 
 
 @router.get("/outstanding-bills")
