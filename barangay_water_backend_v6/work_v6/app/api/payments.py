@@ -8,8 +8,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.permissions import require_permission
+from app.api.deps import get_current_user
 from app.db.session import get_db
-from app.models.identity import User
+from app.models.identity import User, Role, RolePermission, Permission, UserRole
 from app.models.organization import Association
 from app.models.operations import AssociationPaymentSettings, AuditLog, Payment, PaymentAllocation, Bill, Consumer, BillingPeriod
 
@@ -34,6 +35,22 @@ def _validate_number(value: str | None, channel: str) -> str | None:
         raise HTTPException(422, f"Enter a valid {channel} account/mobile number.")
     return normalized
 
+
+
+def _has_association_permission(db: Session, actor: User, code: str) -> bool:
+    return db.query(Permission.id).join(
+        RolePermission, RolePermission.permission_id == Permission.id
+    ).join(
+        Role, Role.id == RolePermission.role_id
+    ).join(
+        UserRole, UserRole.role_id == Role.id
+    ).filter(
+        UserRole.user_id == actor.id, Permission.code == code
+    ).filter(
+        (Role.scope == "platform") |
+        ((Role.scope == "barangay") & (Role.barangay_id == actor.barangay_id)) |
+        ((Role.scope == "association") & (Role.association_id == actor.association_id))
+    ).first() is not None
 
 def _association_id(actor: User):
     if not actor.association_id:
@@ -345,7 +362,7 @@ def verify_online_payment(
 @router.get("/{payment_id}/receipt")
 def get_payment_receipt(
     payment_id: UUID,
-    actor: User = Depends(require_permission("payment.view")),
+    actor: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     association_id = _association_id(actor)
@@ -354,6 +371,10 @@ def get_payment_receipt(
     ).first()
     if payment is None:
         raise HTTPException(404, "Payment receipt not found.")
+    can_view_all = _has_association_permission(db, actor, "payment.view")
+    can_view_own = payment.recorded_by_user_id == actor.id and _has_association_permission(db, actor, "payment.record")
+    if not can_view_all and not can_view_own:
+        raise HTTPException(403, "You can view only payment receipts you recorded.")
     consumer = _consumer_for_association(db, payment.consumer_id, association_id)
     association = db.query(Association).filter(Association.id == association_id).first()
     recorder = db.query(User).filter(User.id == payment.recorded_by_user_id).first()
