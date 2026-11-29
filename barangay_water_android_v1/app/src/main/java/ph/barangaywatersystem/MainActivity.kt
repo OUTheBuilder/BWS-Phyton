@@ -38,6 +38,12 @@ import ph.barangaywatersystem.network.PermissionCatalogItem
 import ph.barangaywatersystem.network.RolePermissionUpdateRequest
 import ph.barangaywatersystem.network.PaymentSettingsApi
 import ph.barangaywatersystem.network.PaymentAccountSettingsUpdate
+import ph.barangaywatersystem.network.PaymentApi
+import ph.barangaywatersystem.network.OutstandingBillRecord
+import ph.barangaywatersystem.network.PendingOnlinePaymentRecord
+import ph.barangaywatersystem.network.CashPaymentRequest
+import ph.barangaywatersystem.network.OnlinePaymentEntryRequest
+import ph.barangaywatersystem.network.PaymentVerificationRequest
 import ph.barangaywatersystem.sync.SyncWorker
 import org.json.JSONArray
 import org.json.JSONObject
@@ -123,6 +129,17 @@ private fun MeterReaderLocalScreen(
     var paymentSettingsStatus by remember { mutableStateOf("") }
     var loadingPaymentSettings by remember { mutableStateOf(false) }
     var savingPaymentSettings by remember { mutableStateOf(false) }
+    var showPaymentOperations by remember { mutableStateOf(false) }
+    var outstandingBills by remember { mutableStateOf<List<OutstandingBillRecord>>(emptyList()) }
+    var pendingOnlinePayments by remember { mutableStateOf<List<PendingOnlinePaymentRecord>>(emptyList()) }
+    var selectedPaymentBill by remember { mutableStateOf<OutstandingBillRecord?>(null) }
+    var paymentAmount by remember { mutableStateOf("") }
+    var onlinePaymentMethod by remember { mutableStateOf("gcash") }
+    var onlineTransactionReference by remember { mutableStateOf("") }
+    var paymentOperationsStatus by remember { mutableStateOf("") }
+    var loadingPaymentOperations by remember { mutableStateOf(false) }
+    var submittingPayment by remember { mutableStateOf(false) }
+    var verifyingPaymentId by remember { mutableStateOf("") }
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
     var loadingPeriods by remember { mutableStateOf(false) }
@@ -687,6 +704,185 @@ private fun MeterReaderLocalScreen(
                 if (loadingPaymentSettings) CircularProgressIndicator()
                 if (paymentSettingsStatus.isNotBlank()) Text(paymentSettingsStatus, style = MaterialTheme.typography.bodySmall)
                 Text("Online payments are limited to GCash and Maya. Meter readers must not collect or record electronic payments.", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        if (profile != null && profile?.association_id != null && profile?.must_change_password == false) {
+            Divider()
+            OutlinedButton(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    showPaymentOperations = !showPaymentOperations
+                    if (showPaymentOperations) {
+                        loadingPaymentOperations = true
+                        paymentOperationsStatus = "Loading outstanding bills and pending online payments…"
+                        scope.launch {
+                            try {
+                                val token = sessions.accessToken() ?: error("Session expired")
+                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                outstandingBills = api.outstandingBills("Bearer $token").items
+                                try {
+                                    pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
+                                } catch (_: Exception) {
+                                    pendingOnlinePayments = emptyList()
+                                }
+                                paymentOperationsStatus = "Loaded ${outstandingBills.size} outstanding bills and ${pendingOnlinePayments.size} pending online payments. Available actions depend on your assigned permissions."
+                            } catch (_: Exception) {
+                                paymentOperationsStatus = "Could not load payment data. This account needs payment.record permission and backend connectivity."
+                            } finally { loadingPaymentOperations = false }
+                        }
+                    }
+                }
+            ) { Text(if (showPaymentOperations) "Close payment collection" else "Treasurer · Payment collection and verification") }
+            if (showPaymentOperations) {
+                Text("Outstanding bills", style = MaterialTheme.typography.titleMedium)
+                if (loadingPaymentOperations) CircularProgressIndicator()
+                if (outstandingBills.isEmpty()) {
+                    Text("No outstanding bills loaded.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    outstandingBills.forEach { bill ->
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                selectedPaymentBill = bill
+                                paymentAmount = bill.balance
+                                paymentOperationsStatus = "Selected ${bill.account_number} · ${bill.billing_period_id.take(8)}. Remaining balance ₱${bill.balance}."
+                            }
+                        ) {
+                            Text("${bill.account_number} · ${bill.consumer_name} · Balance ₱${bill.balance}")
+                        }
+                    }
+                }
+                selectedPaymentBill?.let { bill ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Selected bill: ${bill.account_number}", style = MaterialTheme.typography.titleSmall)
+                            Text("Outstanding balance: ₱${bill.balance}")
+                            OutlinedTextField(
+                                value = paymentAmount,
+                                onValueChange = { paymentAmount = it },
+                                label = { Text("Payment amount (₱)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+                            Button(
+                                enabled = !submittingPayment && paymentAmount.toBigDecimalOrNull()?.let { it > java.math.BigDecimal.ZERO && it <= (bill.balance.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) } == true,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    submittingPayment = true
+                                    scope.launch {
+                                        try {
+                                            val token = sessions.accessToken() ?: error("Session expired")
+                                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                            api.recordCashPayment("Bearer $token", CashPaymentRequest(bill.consumer_id, bill.bill_id, paymentAmount))
+                                            outstandingBills = api.outstandingBills("Bearer $token").items
+                                            selectedPaymentBill = null
+                                            paymentAmount = ""
+                                            paymentOperationsStatus = "Cash payment recorded and attributed to your staff login. The bill balance has been updated."
+                                        } catch (_: Exception) {
+                                            paymentOperationsStatus = "Cash payment was not recorded. Check payment.record permission, amount, bill balance, and connection."
+                                        } finally { submittingPayment = false }
+                                    }
+                                }
+                            ) { Text(if (submittingPayment) "Recording…" else "Record cash payment") }
+                            Divider()
+                            Text("Record a reported GCash or Maya transfer for verification", style = MaterialTheme.typography.titleSmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(onClick = { onlinePaymentMethod = "gcash" }) { Text(if (onlinePaymentMethod == "gcash") "✓ GCash" else "GCash") }
+                                OutlinedButton(onClick = { onlinePaymentMethod = "maya" }) { Text(if (onlinePaymentMethod == "maya") "✓ Maya" else "Maya") }
+                            }
+                            OutlinedTextField(
+                                value = onlineTransactionReference,
+                                onValueChange = { onlineTransactionReference = it },
+                                label = { Text("Transaction reference *") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+                            Button(
+                                enabled = !submittingPayment && onlineTransactionReference.trim().length >= 3 &&
+                                    paymentAmount.toBigDecimalOrNull()?.let { it > java.math.BigDecimal.ZERO && it <= (bill.balance.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) } == true,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    submittingPayment = true
+                                    scope.launch {
+                                        try {
+                                            val token = sessions.accessToken() ?: error("Session expired")
+                                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                            api.addOnlinePaymentForVerification("Bearer $token", OnlinePaymentEntryRequest(
+                                                consumer_id = bill.consumer_id,
+                                                amount = paymentAmount,
+                                                method = onlinePaymentMethod,
+                                                transaction_reference = onlineTransactionReference.trim()
+                                            ))
+                                            pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
+                                            onlineTransactionReference = ""
+                                            paymentOperationsStatus = "Online payment submitted to the verification queue. Do not mark it paid until the transfer is checked."
+                                        } catch (_: Exception) {
+                                            paymentOperationsStatus = "Could not submit online payment. Check payment.verify permission and transaction reference."
+                                        } finally { submittingPayment = false }
+                                    }
+                                }
+                            ) { Text(if (submittingPayment) "Submitting…" else "Submit online payment for verification") }
+                        }
+                    }
+                }
+                Divider()
+                Text("Pending GCash / Maya verification", style = MaterialTheme.typography.titleMedium)
+                if (pendingOnlinePayments.isEmpty()) {
+                    Text("No pending online payments loaded, or this account does not have payment.verify permission.", style = MaterialTheme.typography.bodySmall)
+                }
+                pendingOnlinePayments.forEach { pending ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("${pending.account_number} · ${pending.consumer_name}", style = MaterialTheme.typography.titleSmall)
+                            Text("${pending.method.uppercase()} · ₱${pending.amount} · Ref: ${pending.transaction_reference.orEmpty()}")
+                            Text("Submitted by staff ID: ${pending.recorded_by_user_id}", style = MaterialTheme.typography.bodySmall)
+                            val matchingBills = outstandingBills.filter { it.consumer_id == pending.consumer_id }
+                            if (matchingBills.isEmpty()) {
+                                Text("No outstanding bill is available for this consumer. Resolve the bill before confirming payment.", style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                matchingBills.forEach { bill ->
+                                    TextButton(
+                                        enabled = verifyingPaymentId.isBlank(),
+                                        onClick = {
+                                            verifyingPaymentId = pending.payment_id
+                                            scope.launch {
+                                                try {
+                                                    val token = sessions.accessToken() ?: error("Session expired")
+                                                    val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                                    api.verifyOnlinePayment("Bearer $token", pending.payment_id, PaymentVerificationRequest(true, bill.bill_id, "Transfer checked and confirmed by treasurer."))
+                                                    pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
+                                                    outstandingBills = api.outstandingBills("Bearer $token").items
+                                                    paymentOperationsStatus = "Online payment verified and allocated to bill ${bill.account_number}."
+                                                } catch (_: Exception) {
+                                                    paymentOperationsStatus = "Verification failed. Check transfer evidence, remaining bill balance, and payment.verify permission."
+                                                } finally { verifyingPaymentId = "" }
+                                            }
+                                        }
+                                    ) { Text("Verify for bill · Balance ₱${bill.balance}") }
+                                }
+                            }
+                            TextButton(
+                                enabled = verifyingPaymentId.isBlank(),
+                                onClick = {
+                                    verifyingPaymentId = pending.payment_id
+                                    scope.launch {
+                                        try {
+                                            val token = sessions.accessToken() ?: error("Session expired")
+                                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                            api.verifyOnlinePayment("Bearer $token", pending.payment_id, PaymentVerificationRequest(false, null, "Transfer could not be verified."))
+                                            pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
+                                            paymentOperationsStatus = "Online payment rejected. The record and reviewer remain in the audit history."
+                                        } catch (_: Exception) {
+                                            paymentOperationsStatus = "Could not reject payment. Check payment.verify permission and connection."
+                                        } finally { verifyingPaymentId = "" }
+                                    }
+                                }
+                            ) { Text("Reject / not verified", color = MaterialTheme.colorScheme.error) }
+                        }
+                    }
+                }
+                if (paymentOperationsStatus.isNotBlank()) Text(paymentOperationsStatus, style = MaterialTheme.typography.bodySmall)
+                Text("Cash payments are recorded by the signed-in staff member. Meter readers must not record GCash or Maya transfers. Online payments remain pending until a Treasurer verifies them.", style = MaterialTheme.typography.bodySmall)
             }
         }
         Divider()
