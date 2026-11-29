@@ -334,9 +334,21 @@ private fun MeterReaderLocalScreen(
                 }
             ) { Text(if (loadingOutstanding) "Loading…" else "Load outstanding readings") }
             if (outstandingStatus.isNotBlank()) Text(outstandingStatus, style = MaterialTheme.typography.bodySmall)
-            if (outstandingConsumers.isNotEmpty()) {
+            val locallyCompletedConsumerIds = readings
+                .filter { it.billingPeriodId == periodId && it.syncStatus != "REJECTED" }
+                .map { it.consumerId }
+                .toSet()
+            val outstandingForThisDevice = outstandingConsumers.filter { it.consumer_id !in locallyCompletedConsumerIds }
+            Text("${outstandingForThisDevice.size} remaining on this device · ${locallyCompletedConsumerIds.size} saved locally", style = MaterialTheme.typography.bodySmall)
+            if (outstandingForThisDevice.isEmpty()) {
+                Text(
+                    if (outstandingConsumers.isEmpty()) "No outstanding readings were returned by the server."
+                    else "All server-listed consumers have already been saved on this device for this billing period.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            } else {
                 LazyColumn(Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    items(outstandingConsumers) { consumer ->
+                    items(outstandingForThisDevice) { consumer ->
                         Card(Modifier.fillMaxWidth()) {
                             Column(Modifier.padding(10.dp)) {
                                 Text("${consumer.account_number} · ${consumer.first_name} ${consumer.last_name}")
