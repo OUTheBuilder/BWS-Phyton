@@ -110,6 +110,8 @@ class SyncWorker(
             device_captured_at = deviceCapturedAt,
             device_key = deviceKey,
             device_name = deviceName,
+            photo_image_base64 = meterPhotoBase64,
+            photo_content_type = meterPhotoContentType,
             comment = comment,
             initial_current_reading = initialCurrentReading,
             local_edits = localEdits
