@@ -72,6 +72,7 @@ private fun MeterReaderLocalScreen(
     var consumers by remember { mutableStateOf<List<ConsumerRecord>>(emptyList()) }
     var consumerStatus by remember { mutableStateOf("") }
     var consumerSearch by remember { mutableStateOf("") }
+    var sortConsumersByAccount by remember { mutableStateOf(false) }
     var loadingConsumers by remember { mutableStateOf(false) }
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
@@ -250,9 +251,19 @@ private fun MeterReaderLocalScreen(
                 query.isEmpty() || consumer.account_number.lowercase().contains(query) ||
                     consumer.first_name.lowercase().contains(query) || consumer.last_name.lowercase().contains(query)
             }
-            Text("${filteredConsumers.size} of ${consumers.size} consumers", style = MaterialTheme.typography.bodySmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${filteredConsumers.size} of ${consumers.size} consumers", modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = { sortConsumersByAccount = !sortConsumersByAccount }) {
+                    Text(if (sortConsumersByAccount) "Sort: account" else "Sort: name")
+                }
+            }
+            val sortedConsumers = if (sortConsumersByAccount) {
+                filteredConsumers.sortedBy { it.account_number.lowercase() }
+            } else {
+                filteredConsumers.sortedWith(compareBy<ConsumerRecord> { it.last_name.lowercase() }.thenBy { it.first_name.lowercase() })
+            }
             LazyColumn(Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(filteredConsumers) { consumer ->
+                items(sortedConsumers) { consumer ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp)) {
                             Text("${consumer.account_number} · ${consumer.first_name} ${consumer.last_name}")
