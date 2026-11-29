@@ -61,6 +61,34 @@ data class PaymentActionResponse(
     val status: String
 )
 
+data class PaymentReceiptAllocation(
+    val period_code: String,
+    val amount_applied: String
+)
+
+data class PaymentReceiptRecord(
+    val receipt_number: String,
+    val association_name: String,
+    val consumer_name: String,
+    val account_number: String,
+    val amount: String,
+    val method: String,
+    val status: String,
+    val transaction_reference: String?,
+    val received_at: String?,
+    val recorded_by: String,
+    val verified_by: String?,
+    val verified_at: String?,
+    val allocations: List<PaymentReceiptAllocation>,
+    val note: String?
+)
+
+    @GET("api/v1/payments/{paymentId}/receipt")
+    suspend fun getReceipt(
+        @Header("Authorization") bearer: String,
+        @Path("paymentId") paymentId: String
+    ): PaymentReceiptRecord
+
 interface PaymentApi {
     @GET("api/v1/payments/outstanding-bills")
     suspend fun outstandingBills(
