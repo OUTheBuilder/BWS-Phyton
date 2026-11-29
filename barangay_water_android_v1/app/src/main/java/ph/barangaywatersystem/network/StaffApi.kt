@@ -66,6 +66,12 @@ interface StaffApi {
         @Header("Authorization") bearer: String
     ): List<PermissionCatalogItem>
 
+    @GET("api/v1/organizations/roles/{roleId}/permissions")
+    suspend fun getRolePermissions(
+        @Header("Authorization") bearer: String,
+        @Path("roleId") roleId: String
+    ): RolePermissionUpdateResponse
+
     @PUT("api/v1/organizations/roles/{roleId}/permissions")
     suspend fun replaceRolePermissions(
         @Header("Authorization") bearer: String,
