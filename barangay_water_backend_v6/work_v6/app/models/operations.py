@@ -105,6 +105,16 @@ class BillItem(Base):
     unit_price: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
 
+
+class AssociationPaymentSettings(Base):
+    __tablename__ = "association_payment_settings"
+    association_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("associations.id", ondelete="RESTRICT"), primary_key=True)
+    gcash_number: Mapped[str | None] = mapped_column(String(40))
+    maya_number: Mapped[str | None] = mapped_column(String(40))
+    updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
 class Payment(Base):
     __tablename__ = "payments"
     __table_args__ = (CheckConstraint("amount > 0", name="ck_payment_positive"),)
