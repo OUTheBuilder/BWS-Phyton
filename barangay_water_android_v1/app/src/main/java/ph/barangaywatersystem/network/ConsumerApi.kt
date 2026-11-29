@@ -1,5 +1,7 @@
 package ph.barangaywatersystem.network
 
+import retrofit2.http.Body
+import retrofit2.http.POST
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Query
@@ -17,6 +19,16 @@ data class ConsumerRecord(
     val status: String
 )
 
+data class ConsumerCreateRequest(
+    val account_number: String,
+    val first_name: String,
+    val middle_name: String? = null,
+    val last_name: String,
+    val address: String,
+    val sitio_purok: String? = null,
+    val contact_number: String? = null
+)
+
 data class ConsumerListResponse(
     val items: List<ConsumerRecord>,
     val limit: Int,
@@ -24,6 +36,12 @@ data class ConsumerListResponse(
 )
 
 interface ConsumerApi {
+    @POST("api/v1/consumers")
+    suspend fun createConsumer(
+        @Header("Authorization") bearer: String,
+        @Body request: ConsumerCreateRequest
+    ): ConsumerRecord
+
     @GET("api/v1/consumers")
     suspend fun listConsumers(
         @Header("Authorization") bearer: String,
