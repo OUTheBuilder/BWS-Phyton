@@ -38,8 +38,8 @@ def _decode_proof_image(encoded: str, content_type: str) -> bytes:
     if len(image) < 100 or len(image) > 5 * 1024 * 1024:
         raise HTTPException(422, "Proof image must be between 100 bytes and 5 MB.")
     valid_signature = (
-        (content_type == "image/jpeg" and image.startswith(b"\\xff\\xd8\\xff")) or
-        (content_type == "image/png" and image.startswith(b"\\x89PNG\\r\\n\\x1a\\n")) or
+        (content_type == "image/jpeg" and image.startswith(b"\xff\xd8\xff")) or
+        (content_type == "image/png" and image.startswith(b"\x89PNG\r\n\x1a\n")) or
         (content_type == "image/webp" and image.startswith(b"RIFF") and image[8:12] == b"WEBP")
     )
     if not valid_signature:
