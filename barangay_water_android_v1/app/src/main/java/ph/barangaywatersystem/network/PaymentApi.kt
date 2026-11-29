@@ -83,13 +83,13 @@ data class PaymentReceiptRecord(
     val note: String?
 )
 
+interface PaymentApi {
     @GET("api/v1/payments/{paymentId}/receipt")
     suspend fun getReceipt(
         @Header("Authorization") bearer: String,
         @Path("paymentId") paymentId: String
     ): PaymentReceiptRecord
 
-interface PaymentApi {
     @GET("api/v1/payments/outstanding-bills")
     suspend fun outstandingBills(
         @Header("Authorization") bearer: String
