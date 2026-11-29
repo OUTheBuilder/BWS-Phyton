@@ -29,6 +29,7 @@ import ph.barangaywatersystem.network.AuthApi
 import ph.barangaywatersystem.network.ConsumerApi
 import ph.barangaywatersystem.network.ConsumerRecord
 import ph.barangaywatersystem.network.ConsumerCreateRequest
+import ph.barangaywatersystem.network.ConsumerAccountCreateRequest
 import ph.barangaywatersystem.network.BillingPeriodApi
 import ph.barangaywatersystem.network.BillingPeriodRecord
 import ph.barangaywatersystem.network.OutstandingReadingsApi
@@ -107,6 +108,12 @@ private fun MeterReaderLocalScreen(
     var newContactNumber by remember { mutableStateOf("") }
     var creatingConsumer by remember { mutableStateOf(false) }
     var createConsumerStatus by remember { mutableStateOf("") }
+    var createdConsumerForLogin by remember { mutableStateOf<ConsumerRecord?>(null) }
+    var consumerLoginUsername by remember { mutableStateOf("") }
+    var consumerLoginStatus by remember { mutableStateOf("") }
+    var creatingConsumerLogin by remember { mutableStateOf(false) }
+    var consumerAccountSlip by remember { mutableStateOf("") }
+    var printingConsumerSlip by remember { mutableStateOf(false) }
     var showStaffManagement by remember { mutableStateOf(false) }
     var associationRoles by remember { mutableStateOf<List<AssociationRoleRecord>>(emptyList()) }
     var associationStaff by remember { mutableStateOf<List<AssociationStaffRecord>>(emptyList()) }
@@ -347,9 +354,13 @@ private fun MeterReaderLocalScreen(
                                     contact_number = newContactNumber.trim().ifBlank { null }
                                 ))
                                 consumers = api.listConsumers("Bearer $token", limit = 100).items
+                                createdConsumerForLogin = created
+                                consumerLoginUsername = created.account_number
+                                consumerLoginStatus = "Consumer record created. You can now issue an individual consumer login."
+                                consumerAccountSlip = ""
                                 newAccountNumber = ""; newFirstName = ""; newMiddleName = ""
                                 newLastName = ""; newAddress = ""; newSitioPurok = ""; newContactNumber = ""
-                                createConsumerStatus = "Created ${created.account_number} successfully in this association."
+                                createConsumerStatus = "Created \${created.account_number} successfully in this association."
                             } catch (e: Exception) {
                                 createConsumerStatus = "Could not create account. Check required fields, duplicate account number, backend connection, and consumer.manage permission."
                             } finally { creatingConsumer = false }
@@ -357,6 +368,86 @@ private fun MeterReaderLocalScreen(
                     }
                 ) { Text(if (creatingConsumer) "Creating…" else "Create consumer account") }
                 if (createConsumerStatus.isNotBlank()) Text(createConsumerStatus, style = MaterialTheme.typography.bodySmall)
+                createdConsumerForLogin?.let { consumer ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Issue consumer login credentials", style = MaterialTheme.typography.titleSmall)
+                            Text("Consumer account: \${consumer.account_number} · \${consumer.first_name} \${consumer.last_name}")
+                            Text("The system generates a one-time temporary password. Give the printed slip privately to the consumer.", style = MaterialTheme.typography.bodySmall)
+                            OutlinedTextField(
+                                value = consumerLoginUsername,
+                                onValueChange = { consumerLoginUsername = it },
+                                label = { Text("Consumer login username") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true
+                            )
+                            Button(
+                                enabled = !creatingConsumerLogin && consumerLoginUsername.trim().length >= 4,
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    creatingConsumerLogin = true
+                                    consumerLoginStatus = "Creating consumer login…"
+                                    scope.launch {
+                                        try {
+                                            val token = sessions.accessToken() ?: error("Session expired")
+                                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(ConsumerApi::class.java)
+                                            val createdLogin = api.createConsumerAccount(
+                                                "Bearer $token", consumer.id,
+                                                ConsumerAccountCreateRequest(consumerLoginUsername.trim())
+                                            )
+                                            consumerAccountSlip = "BARANGAY WATER SYSTEM\nCONSUMER ACCOUNT SLIP\nAccount number: \${createdLogin.account_number}\nUsername: \${createdLogin.username}\nTemporary password: \${createdLogin.temporary_password}\n\nChange this password after your first login. Keep this slip private."
+                                            consumerLoginStatus = "Consumer login created. This temporary password is shown only now; print or copy the slip before closing this screen."
+                                            createdConsumerForLogin = null
+                                        } catch (_: Exception) {
+                                            consumerLoginStatus = "Could not create login. Check username uniqueness, consumer.manage permission, and connection."
+                                        } finally { creatingConsumerLogin = false }
+                                    }
+                                }
+                            ) { Text(if (creatingConsumerLogin) "Creating login…" else "Create consumer login and account slip") }
+                            if (consumerLoginStatus.isNotBlank()) Text(consumerLoginStatus, style = MaterialTheme.typography.bodySmall)
+                            if (consumerAccountSlip.isNotBlank()) {
+                                Text(consumerAccountSlip, style = MaterialTheme.typography.bodyMedium)
+                                OutlinedButton(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        if (Build.VERSION.SDK_INT >= 31 &&
+                                            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                                        ) {
+                                            bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                                        } else {
+                                            pairedReceiptPrinters = BluetoothReceiptPrinter.pairedPrinters(context)
+                                            bluetoothPrintStatus = if (pairedReceiptPrinters.isEmpty()) "No paired Bluetooth printer found." else "Select a printer below to print the account slip."
+                                        }
+                                    }
+                                ) { Text("Find Bluetooth printer for account slip") }
+                                pairedReceiptPrinters.forEach { printer ->
+                                    OutlinedButton(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = { selectedReceiptPrinter = printer.address }
+                                    ) { Text(if (selectedReceiptPrinter == printer.address) "✓ \${printer.name}" else printer.name) }
+                                }
+                                if (selectedReceiptPrinter != null) {
+                                    Button(
+                                        enabled = !printingConsumerSlip,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        onClick = {
+                                            printingConsumerSlip = true
+                                            scope.launch {
+                                                try {
+                                                    BluetoothReceiptPrinter.printReceipt(context, selectedReceiptPrinter!!, consumerAccountSlip)
+                                                    consumerLoginStatus = "Consumer account slip sent to the Bluetooth printer."
+                                                } catch (error: Exception) {
+                                                    consumerLoginStatus = error.message ?: "Could not print the account slip."
+                                                } finally { printingConsumerSlip = false }
+                                            }
+                                        }
+                                    ) { Text(if (printingConsumerSlip) "Printing account slip…" else "Print consumer account slip") }
+                                }
+                                TextButton(onClick = { consumerAccountSlip = "" }) { Text("Hide account slip") }
+                            }
+                        }
+                    }
+                }
             }
         }
         Text("Association consumers", style = MaterialTheme.typography.titleMedium)
