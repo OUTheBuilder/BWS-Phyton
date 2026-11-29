@@ -45,6 +45,15 @@ class SessionStore(context: Context) {
 
     fun username(): String? = preferences.getString(KEY_USERNAME, null)
 
+    /** Stable per-install identifier used to enroll this app installation as a reading device. */
+    fun deviceKey(): String {
+        val existing = preferences.getString(KEY_DEVICE_KEY, null)
+        if (!existing.isNullOrBlank()) return existing
+        val generated = java.util.UUID.randomUUID().toString()
+        preferences.edit().putString(KEY_DEVICE_KEY, generated).apply()
+        return generated
+    }
+
     fun clear() {
         preferences.edit().clear().apply()
     }
@@ -78,6 +87,7 @@ class SessionStore(context: Context) {
         const val KEY_TOKEN = "encrypted_access_token"
         const val KEY_IV = "access_token_iv"
         const val KEY_USERNAME = "staff_username"
+        const val KEY_DEVICE_KEY = "reading_device_key"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
     }
 }
