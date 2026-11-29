@@ -14,6 +14,11 @@ import kotlinx.coroutines.launch
 import ph.barangaywatersystem.data.AppDatabase
 import ph.barangaywatersystem.data.ReadingDao
 import ph.barangaywatersystem.data.ReadingEntity
+import ph.barangaywatersystem.data.SessionStore
+import ph.barangaywatersystem.network.ApiClient
+import ph.barangaywatersystem.network.ApiConfiguration
+import ph.barangaywatersystem.network.AuthApi
+import ph.barangaywatersystem.network.StaffProfile
 import ph.barangaywatersystem.sync.SyncWorker
 import java.time.OffsetDateTime
 import java.util.UUID
@@ -22,24 +27,108 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val dao = AppDatabase.get(this).readingDao()
-        setContent { MaterialTheme { MeterReaderLocalScreen(dao, onQueueSync = { SyncWorker.enqueue(this) }) } }
+        val sessions = SessionStore(this)
+        setContent {
+            MaterialTheme {
+                MeterReaderLocalScreen(
+                    dao = dao,
+                    sessions = sessions,
+                    onQueueSync = { SyncWorker.enqueue(this) }
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun MeterReaderLocalScreen(dao: ReadingDao, onQueueSync: () -> Unit) {
+private fun MeterReaderLocalScreen(
+    dao: ReadingDao,
+    sessions: SessionStore,
+    onQueueSync: () -> Unit
+) {
+    var username by remember { mutableStateOf(sessions.username().orEmpty()) }
+    var password by remember { mutableStateOf("") }
+    var profile by remember { mutableStateOf<StaffProfile?>(null) }
+    var loginMessage by remember { mutableStateOf("Staff login requires a configured HTTPS backend.") }
+    var loggingIn by remember { mutableStateOf(false) }
+
     var account by remember { mutableStateOf("") }
     var consumerId by remember { mutableStateOf("") }
     var periodId by remember { mutableStateOf("") }
     var previous by remember { mutableStateOf("") }
     var current by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("Local-only test mode. Use test records only; sync and login are not connected.") }
+    var message by remember { mutableStateOf("Local-only test mode. Use test records only; readings are not uploaded.") }
     val scope = rememberCoroutineScope()
     val readings by dao.observeAll().collectAsState(initial = emptyList())
 
-    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(
+        Modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
         Text("Barangay Water System", style = MaterialTheme.typography.headlineSmall)
-        Text("Meter Reader · Local test", style = MaterialTheme.typography.titleMedium)
+        Text("Meter Reader · Test build", style = MaterialTheme.typography.titleMedium)
+
+        if (profile == null) {
+            Text("Staff sign-in", style = MaterialTheme.typography.titleMedium)
+            OutlinedTextField(
+                value = username, onValueChange = { username = it },
+                label = { Text("Staff username") }, modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            OutlinedTextField(
+                value = password, onValueChange = { password = it },
+                label = { Text("Password") }, modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Button(
+                enabled = !loggingIn && username.isNotBlank() && password.isNotEmpty() && ApiConfiguration.BASE_URL.isNotBlank(),
+                onClick = {
+                    loggingIn = true
+                    loginMessage = "Signing in…"
+                    scope.launch {
+                        try {
+                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(AuthApi::class.java)
+                            val token = api.login(username.trim(), password)
+                            val bearer = "Bearer ${token.access_token}"
+                            val staff = api.me(bearer)
+                            sessions.save(token.access_token, staff.username)
+                            profile = staff
+                            password = ""
+                            loginMessage = if (token.must_change_password || staff.must_change_password) {
+                                "Signed in. Password change is required before using this account; that workflow is not available in this build."
+                            } else {
+                                "Signed in as ${staff.first_name} ${staff.last_name}."
+                            }
+                        } catch (e: Exception) {
+                            loginMessage = "Sign-in failed. Check the HTTPS backend URL, network, and staff credentials."
+                        } finally {
+                            loggingIn = false
+                        }
+                    }
+                }
+            ) { Text(if (loggingIn) "Signing in…" else "Sign in") }
+            Text(
+                if (ApiConfiguration.BASE_URL.isBlank()) {
+                    "Backend URL is not configured in this build. Local sample mode remains available."
+                } else loginMessage,
+                style = MaterialTheme.typography.bodySmall
+            )
+        } else {
+            Text("Signed in: ${profile?.first_name} ${profile?.last_name} · ${profile?.account_type}")
+            Text("Association: ${profile?.association_id ?: "Not assigned"}")
+            if (profile?.must_change_password == true) {
+                Text("Password change is required. Do not use this account for field work until that workflow is enabled.")
+            }
+            OutlinedButton(onClick = {
+                sessions.clear()
+                profile = null
+                password = ""
+                loginMessage = "Signed out."
+            }) { Text("Sign out") }
+        }
+
+        Divider()
+        Text("Local sample entry", style = MaterialTheme.typography.titleMedium)
         OutlinedTextField(account, { account = it }, label = { Text("Test account number") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(consumerId, { consumerId = it }, label = { Text("Consumer ID") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(periodId, { periodId = it }, label = { Text("Billing period ID") }, modifier = Modifier.fillMaxWidth())
@@ -65,7 +154,7 @@ private fun MeterReaderLocalScreen(dao: ReadingDao, onQueueSync: () -> Unit) {
                                 message = "A local reading already exists for this consumer and billing period. Review the saved record instead of creating a duplicate."
                             } else {
                                 dao.insert(row)
-                                message = "Saved on this phone. This test record has not been sent to the server."
+                                message = "Saved on this phone only. This test record has not been sent to the server."
                                 account = ""; consumerId = ""; periodId = ""; previous = ""; current = ""
                             }
                         } catch (e: Exception) {
@@ -76,7 +165,7 @@ private fun MeterReaderLocalScreen(dao: ReadingDao, onQueueSync: () -> Unit) {
             }) { Text("Save locally") }
             OutlinedButton(onClick = {
                 onQueueSync()
-                message = "Sync is not configured yet. Your local test readings remain saved on this phone and have not been uploaded."
+                message = "Sync is not connected. Local test readings remain on this phone."
             }) { Text("Queue sync") }
         }
         Text(message, style = MaterialTheme.typography.bodySmall)
