@@ -1,6 +1,7 @@
 package ph.barangaywatersystem
 
 import android.os.Bundle
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -17,6 +18,7 @@ import ph.barangaywatersystem.data.ReadingEntity
 import ph.barangaywatersystem.data.SessionStore
 import ph.barangaywatersystem.network.ApiClient
 import ph.barangaywatersystem.network.ApiConfiguration
+import ph.barangaywatersystem.network.DeviceEnrollRequest
 import ph.barangaywatersystem.network.AuthApi
 import ph.barangaywatersystem.network.StaffProfile
 import ph.barangaywatersystem.sync.SyncWorker
@@ -51,6 +53,8 @@ private fun MeterReaderLocalScreen(
     var profile by remember { mutableStateOf<StaffProfile?>(null) }
     var loginMessage by remember { mutableStateOf("Staff login requires a configured HTTPS backend.") }
     var loggingIn by remember { mutableStateOf(false) }
+    var enrolling by remember { mutableStateOf(false) }
+    var deviceStatus by remember { mutableStateOf("") }
 
     var account by remember { mutableStateOf("") }
     var consumerId by remember { mutableStateOf("") }
@@ -116,6 +120,32 @@ private fun MeterReaderLocalScreen(
         } else {
             Text("Signed in: ${profile?.first_name} ${profile?.last_name} · ${profile?.account_type}")
             Text("Association: ${profile?.association_id ?: "Not assigned"}")
+            Button(
+                enabled = !enrolling && !profile!!.must_change_password && ApiConfiguration.BASE_URL.isNotBlank(),
+                onClick = {
+                    enrolling = true
+                    deviceStatus = "Requesting device enrollment…"
+                    scope.launch {
+                        try {
+                            val api = ApiClient.create(ApiConfiguration.BASE_URL).create(AuthApi::class.java)
+                            val token = sessions.accessToken() ?: error("Session expired")
+                            val response = api.enrollDevice(
+                                "Bearer $token",
+                                DeviceEnrollRequest(
+                                    device_key = sessions.deviceKey(),
+                                    device_name = "${Build.MANUFACTURER} ${Build.MODEL}".take(80)
+                                )
+                            )
+                            deviceStatus = "Device status: ${response.status}. ${response.message}"
+                        } catch (e: Exception) {
+                            deviceStatus = "Enrollment request failed. Check connection and sign-in; no enrollment was confirmed."
+                        } finally {
+                            enrolling = false
+                        }
+                    }
+                }
+            ) { Text(if (enrolling) "Requesting enrollment…" else "Request this phone as a reading device") }
+            if (deviceStatus.isNotBlank()) Text(deviceStatus, style = MaterialTheme.typography.bodySmall)
             if (profile?.must_change_password == true) {
                 Text("Password change is required. Do not use this account for field work until that workflow is enabled.")
             }
