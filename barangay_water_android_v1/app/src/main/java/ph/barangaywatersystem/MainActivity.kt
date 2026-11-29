@@ -1,6 +1,7 @@
 package ph.barangaywatersystem
 
 import android.Manifest
+import android.graphics.BitmapFactory
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
@@ -9,12 +10,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
@@ -128,6 +131,8 @@ private fun MeterReaderLocalScreen(
     var consumerPortalProfile by remember { mutableStateOf<ConsumerPortalProfile?>(null) }
     var consumerPortalBills by remember { mutableStateOf<List<ConsumerBillRecord>>(emptyList()) }
     var consumerPortalReadings by remember { mutableStateOf<List<ConsumerReadingRecord>>(emptyList()) }
+    var consumerMeterPhotos by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
+    var loadingConsumerPhotoId by remember { mutableStateOf("") }
     var consumerPortalPayments by remember { mutableStateOf<List<ConsumerPaymentHistoryRecord>>(emptyList()) }
     var consumerPortalGcash by remember { mutableStateOf<String?>(null) }
     var consumerPortalMaya by remember { mutableStateOf<String?>(null) }
@@ -535,6 +540,28 @@ private fun MeterReaderLocalScreen(
                         Text("Reading captured: ${reading.captured_at.orEmpty()}", style = MaterialTheme.typography.bodySmall)
                         if (!reading.photo_reference.isNullOrBlank()) {
                             Text("Meter photo available for this reading.", style = MaterialTheme.typography.bodySmall)
+                            Button(
+                                enabled = loadingConsumerPhotoId.isBlank() && !consumerMeterPhotos.containsKey(reading.reading_id),
+                                onClick = {
+                                    loadingConsumerPhotoId = reading.reading_id
+                                    scope.launch {
+                                        try {
+                                            val token = sessions.accessToken() ?: error("Session expired")
+                                            val bytes = ApiClient.create(ApiConfiguration.BASE_URL)
+                                                .create(ConsumerPortalApi::class.java)
+                                                .meterPhoto("Bearer $token", reading.reading_id).bytes()
+                                            val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                                ?: error("The server returned an unreadable image.")
+                                            consumerMeterPhotos = consumerMeterPhotos + (reading.reading_id to bitmap.asImageBitmap())
+                                        } catch (_: Exception) {
+                                            consumerPortalStatus = "Could not load meter photo. Check association photo visibility and connection."
+                                        } finally { loadingConsumerPhotoId = "" }
+                                    }
+                                }
+                            ) { Text(if (loadingConsumerPhotoId == reading.reading_id) "Loading photo…" else "View meter photo") }
+                            consumerMeterPhotos[reading.reading_id]?.let { photo ->
+                                Image(bitmap = photo, contentDescription = "Meter photo for ${reading.period_code}", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                            }
                         }
                     }
                 }
