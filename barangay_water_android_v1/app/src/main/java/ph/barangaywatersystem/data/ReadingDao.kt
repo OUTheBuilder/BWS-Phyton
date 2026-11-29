@@ -22,4 +22,12 @@ interface ReadingDao {
 
     @Query("UPDATE reading_outbox SET syncStatus=:status,lastError=:error WHERE clientSubmissionId=:id")
     suspend fun updateSyncStatus(id: String, status: String, error: String?)
+
+    @Query("UPDATE reading_outbox SET currentReading=:currentReading,initialCurrentReading=:initialCurrentReading,localEditsJson=:localEditsJson WHERE clientSubmissionId=:id")
+    suspend fun updateLocalCorrection(
+        id: String,
+        currentReading: String,
+        initialCurrentReading: String,
+        localEditsJson: String
+    )
 }
