@@ -146,6 +146,9 @@ private fun MeterReaderLocalScreen(
     var consumerPaymentAmount by remember { mutableStateOf("") }
     var consumerOnlineMethod by remember { mutableStateOf("gcash") }
     var consumerTransactionReference by remember { mutableStateOf("") }
+    var consumerPaymentProofBase64 by remember { mutableStateOf<String?>(null) }
+    var consumerPaymentProofContentType by remember { mutableStateOf<String?>(null) }
+    var consumerPaymentProofStatus by remember { mutableStateOf("Payment screenshot is optional; transaction reference is required.") }
     var consumerPortalStatus by remember { mutableStateOf("") }
     var loadingConsumerPortal by remember { mutableStateOf(false) }
     var submittingConsumerOnlinePayment by remember { mutableStateOf(false) }
@@ -241,6 +244,34 @@ private fun MeterReaderLocalScreen(
                 newSelfieStatus = "Could not read the selected selfie photo."
                 newSelfieBase64 = null
                 newSelfieContentType = null
+            }
+        }
+    }
+    val consumerPaymentProofPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    ?: error("Unable to read selected proof image.")
+                val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
+                if (mime !in setOf("image/jpeg", "image/png", "image/webp")) {
+                    consumerPaymentProofBase64 = null
+                    consumerPaymentProofContentType = null
+                    consumerPaymentProofStatus = "Choose a JPEG, PNG, or WebP screenshot."
+                } else if (bytes.size !in 100..(5 * 1024 * 1024)) {
+                    consumerPaymentProofBase64 = null
+                    consumerPaymentProofContentType = null
+                    consumerPaymentProofStatus = "Screenshot must be between 100 bytes and 5 MB."
+                } else {
+                    consumerPaymentProofBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                    consumerPaymentProofContentType = mime
+                    consumerPaymentProofStatus = "Screenshot attached (${bytes.size / 1024} KB)."
+                }
+            } catch (_: Exception) {
+                consumerPaymentProofBase64 = null
+                consumerPaymentProofContentType = null
+                consumerPaymentProofStatus = "Could not read the selected screenshot."
             }
         }
     }
@@ -528,6 +559,11 @@ private fun MeterReaderLocalScreen(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true
                         )
+                        OutlinedButton(
+                            onClick = { consumerPaymentProofPicker.launch("image/*") },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text(if (consumerPaymentProofBase64 == null) "Attach payment screenshot (optional)" else "Replace payment screenshot") }
+                        Text(consumerPaymentProofStatus, style = MaterialTheme.typography.bodySmall)
                         Button(
                             enabled = !submittingConsumerOnlinePayment &&
                                 (if (consumerOnlineMethod == "gcash") !consumerPortalGcash.isNullOrBlank() else !consumerPortalMaya.isNullOrBlank()) &&
@@ -547,9 +583,14 @@ private fun MeterReaderLocalScreen(
                                             bill_id = bill.bill_id,
                                             amount = consumerPaymentAmount,
                                             method = consumerOnlineMethod,
-                                            transaction_reference = consumerTransactionReference.trim()
+                                            transaction_reference = consumerTransactionReference.trim(),
+                                            proof_image_base64 = consumerPaymentProofBase64,
+                                            proof_content_type = consumerPaymentProofContentType
                                         ))
                                         consumerTransactionReference = ""
+                                        consumerPaymentProofBase64 = null
+                                        consumerPaymentProofContentType = null
+                                        consumerPaymentProofStatus = "Payment screenshot is optional; transaction reference is required."
                                         selectedConsumerBill = null
                                         consumerPortalPayments = api.paymentHistory("Bearer $token").items
                                         consumerPortalStatus = response.message
