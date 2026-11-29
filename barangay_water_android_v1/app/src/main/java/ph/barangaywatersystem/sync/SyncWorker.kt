@@ -78,8 +78,14 @@ class SyncWorker(
                             dao.updateSync(row.clientSubmissionId, "SYNCED", result.reading_id, null)
                         "DUPLICATE_REVIEW" ->
                             dao.updateSyncStatus(row.clientSubmissionId, "DUPLICATE_REVIEW", result.reason ?: "Server flagged this reading for review.")
-                        "REJECTED" ->
-                            dao.updateSyncStatus(row.clientSubmissionId, "REJECTED", result.reason ?: "Server rejected this reading.")
+                        "REJECTED" -> {
+                            val reason = result.reason ?: "Server rejected this reading."
+                            if (reason.contains("device is not authorized", ignoreCase = true)) {
+                                dao.updateSyncStatus(row.clientSubmissionId, "WAITING_DEVICE_APPROVAL", reason)
+                            } else {
+                                dao.updateSyncStatus(row.clientSubmissionId, "REJECTED", reason)
+                            }
+                        }
                         else -> unresolved = true
                     }
                 }
