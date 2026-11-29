@@ -318,6 +318,7 @@ def list_pending_online_payments(
         "amount": str(payment.amount), "method": payment.method,
         "transaction_reference": payment.transaction_reference,
         "proof_reference": payment.proof_reference,
+        "has_proof_image": payment.proof_image is not None,
         "target_bill_id": str(payment.target_bill_id) if payment.target_bill_id else None,
         "received_at": payment.received_at,
         "recorded_by_user_id": str(payment.recorded_by_user_id),
