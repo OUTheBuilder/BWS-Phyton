@@ -31,12 +31,14 @@ class MainActivity : ComponentActivity() {
         val dao = AppDatabase.get(this).readingDao()
         val sessions = SessionStore(this)
         setContent {
-            MaterialTheme {
-                MeterReaderLocalScreen(
+            BwsTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    MeterReaderLocalScreen(
                     dao = dao,
                     sessions = sessions,
-                    onQueueSync = { SyncWorker.enqueue(this) }
-                )
+                        onQueueSync = { SyncWorker.enqueue(this) }
+                    )
+                }
             }
         }
     }
