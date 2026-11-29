@@ -184,7 +184,7 @@ private fun MeterReaderLocalScreen(
                                 message = "A local reading already exists for this consumer and billing period. Review the saved record instead of creating a duplicate."
                             } else {
                                 dao.insert(row)
-                                message = "Saved on this phone only. This test record has not been sent to the server."
+                                if (profile != null) { onQueueSync(); message = "Saved locally and queued for server sync. Check the row status below for the confirmed result." } else { message = "Saved on this phone only. Sign in and authorize this device before syncing." }
                                 account = ""; consumerId = ""; periodId = ""; previous = ""; current = ""
                             }
                         } catch (e: Exception) {
@@ -195,7 +195,7 @@ private fun MeterReaderLocalScreen(
             }) { Text("Save locally") }
             OutlinedButton(onClick = {
                 onQueueSync()
-                message = "Sync is not connected. Local test readings remain on this phone."
+                message = if (profile != null) "Sync queued. A row changes to SYNCED only after a matching server confirmation." else "Sign in first; readings remain stored locally until an authenticated sync can run."
             }) { Text("Queue sync") }
         }
         Text(message, style = MaterialTheme.typography.bodySmall)
@@ -206,6 +206,7 @@ private fun MeterReaderLocalScreen(
                     Column(Modifier.padding(12.dp)) {
                         Text("${item.accountNumber} · ${item.previousReading} → ${item.currentReading}")
                         Text("Period: ${item.billingPeriodId} · ${item.syncStatus}", style = MaterialTheme.typography.bodySmall)
+                        item.lastError?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
