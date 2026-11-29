@@ -13,6 +13,8 @@ data class AssociationRoleRecord(
     val name: String
 )
 
+data class AssociationRoleCreateRequest(val name: String)
+
 data class StaffCreateRequest(
     val username: String,
     val temporary_password: String,
@@ -56,6 +58,13 @@ data class RolePermissionUpdateResponse(
 )
 
 interface StaffApi {
+    @POST("api/v1/organizations/associations/{associationId}/roles")
+    suspend fun createRole(
+        @Header("Authorization") bearer: String,
+        @Path("associationId") associationId: String,
+        @Body request: AssociationRoleCreateRequest
+    ): AssociationRoleRecord
+
     @GET("api/v1/organizations/associations/{associationId}/roles")
     suspend fun listRoles(
         @Header("Authorization") bearer: String,
