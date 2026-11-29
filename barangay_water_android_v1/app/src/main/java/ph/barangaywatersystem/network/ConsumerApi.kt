@@ -26,7 +26,8 @@ data class ConsumerCreateRequest(
     val last_name: String,
     val address: String,
     val sitio_purok: String? = null,
-    val contact_number: String? = null
+    val contact_number: String? = null,
+    val show_meter_photo: Boolean = false
 )
 
 data class ConsumerAccountCreateRequest(val username: String? = null)
