@@ -71,6 +71,7 @@ private fun MeterReaderLocalScreen(
     var changingPassword by remember { mutableStateOf(false) }
     var consumers by remember { mutableStateOf<List<ConsumerRecord>>(emptyList()) }
     var consumerStatus by remember { mutableStateOf("") }
+    var consumerSearch by remember { mutableStateOf("") }
     var loadingConsumers by remember { mutableStateOf(false) }
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
@@ -237,8 +238,21 @@ private fun MeterReaderLocalScreen(
         ) { Text(if (loadingConsumers) "Loading…" else "Load assigned association consumers") }
         if (consumerStatus.isNotBlank()) Text(consumerStatus, style = MaterialTheme.typography.bodySmall)
         if (consumers.isNotEmpty()) {
+            OutlinedTextField(
+                value = consumerSearch,
+                onValueChange = { consumerSearch = it },
+                label = { Text("Search by name or account number") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            val filteredConsumers = consumers.filter { consumer ->
+                val query = consumerSearch.trim().lowercase()
+                query.isEmpty() || consumer.account_number.lowercase().contains(query) ||
+                    consumer.first_name.lowercase().contains(query) || consumer.last_name.lowercase().contains(query)
+            }
+            Text("${filteredConsumers.size} of ${consumers.size} consumers", style = MaterialTheme.typography.bodySmall)
             LazyColumn(Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(consumers) { consumer ->
+                items(filteredConsumers) { consumer ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(10.dp)) {
                             Text("${consumer.account_number} · ${consumer.first_name} ${consumer.last_name}")
