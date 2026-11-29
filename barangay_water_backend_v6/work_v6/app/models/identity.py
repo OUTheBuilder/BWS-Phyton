@@ -10,6 +10,7 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     barangay_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("barangays.id", ondelete="RESTRICT"), index=True)
     association_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("associations.id", ondelete="RESTRICT"), index=True)
+    consumer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("consumers.id", ondelete="RESTRICT"), unique=True, index=True)
     username: Mapped[str] = mapped_column(String(80), unique=True, nullable=False, index=True)
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     first_name: Mapped[str] = mapped_column(String(100), nullable=False)
