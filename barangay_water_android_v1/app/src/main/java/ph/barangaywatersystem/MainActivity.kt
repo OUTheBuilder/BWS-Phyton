@@ -415,7 +415,16 @@ private fun MeterReaderLocalScreen(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
                         Text("${item.accountNumber} · ${item.previousReading} → ${item.currentReading}")
+                        val savedUsage = run {
+                            val prev = item.previousReading.toBigDecimalOrNull()
+                            val curr = item.currentReading.toBigDecimalOrNull()
+                            if (prev != null && curr != null && curr >= prev) curr.subtract(prev).stripTrailingZeros().toPlainString() else null
+                        }
+                        if (savedUsage != null) {
+                            Text("Consumption: $savedUsage", style = MaterialTheme.typography.bodyMedium)
+                        }
                         Text("Period: ${item.billingPeriodId} · ${item.syncStatus}", style = MaterialTheme.typography.bodySmall)
+                        Text("Captured: ${item.deviceCapturedAt}", style = MaterialTheme.typography.bodySmall)
                         item.lastError?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
                     }
                 }
