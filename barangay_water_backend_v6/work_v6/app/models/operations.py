@@ -250,3 +250,32 @@ class ReaderConsumerAssignment(Base):
     consumer_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("consumers.id", ondelete="RESTRICT"), nullable=False, index=True)
     assigned_by_user_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class AssociationBillingSettings(Base):
+    __tablename__ = "association_billing_settings"
+    association_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("associations.id", ondelete="RESTRICT"), primary_key=True)
+    grace_period_days: Mapped[int] = mapped_column(default=0, nullable=False)
+    penalty_type: Mapped[str] = mapped_column(String(20), default="flat", nullable=False)
+    penalty_value: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0, nullable=False)
+    updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False)
+
+
+class BillPenalty(Base):
+    __tablename__ = "bill_penalties"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="ck_bill_penalty_positive"),
+        CheckConstraint("penalty_type IN ('automatic', 'manual')", name="ck_bill_penalty_type"),
+        Index("uq_one_automatic_penalty_per_bill", "bill_id", unique=True,
+              postgresql_where=text("penalty_type = 'automatic'")),
+    )
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    association_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("associations.id", ondelete="RESTRICT"), nullable=False, index=True)
+    bill_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("bills.id", ondelete="RESTRICT"), nullable=False, index=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    penalty_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    days_overdue: Mapped[int | None] = mapped_column()
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
