@@ -1,12 +1,17 @@
 import re
+from datetime import datetime, timezone
+from decimal import Decimal
+from typing import Literal
+from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.core.permissions import require_permission
 from app.db.session import get_db
 from app.models.identity import User
 from app.models.organization import Association
-from app.models.operations import AssociationPaymentSettings, AuditLog
+from app.models.operations import AssociationPaymentSettings, AuditLog, Payment, PaymentAllocation, Bill, Consumer
 
 router = APIRouter(prefix="/payments", tags=["payments"])
 
@@ -103,3 +108,201 @@ def update_payment_account_settings(
         "maya_number": settings.maya_number,
         "updated_at": settings.updated_at,
     }
+
+
+class CashPaymentIn(BaseModel):
+    consumer_id: UUID
+    bill_id: UUID
+    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    client_transaction_id: UUID | None = None
+
+
+class OnlinePaymentEntryIn(BaseModel):
+    consumer_id: UUID
+    amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
+    method: Literal["gcash", "maya"]
+    transaction_reference: str = Field(min_length=3, max_length=160)
+    proof_reference: str | None = Field(default=None, max_length=500)
+
+
+class PaymentVerificationIn(BaseModel):
+    approved: bool
+    bill_id: UUID | None = None
+    note: str | None = Field(default=None, max_length=1000)
+
+
+def _consumer_for_association(db: Session, consumer_id: UUID, association_id):
+    consumer = db.query(Consumer).filter(
+        Consumer.id == consumer_id, Consumer.association_id == association_id
+    ).first()
+    if consumer is None:
+        raise HTTPException(404, "Consumer not found in your association.")
+    return consumer
+
+
+def _allocate_payment(db: Session, payment: Payment, bill_id: UUID, association_id):
+    bill = db.query(Bill).filter(
+        Bill.id == bill_id,
+        Bill.association_id == association_id,
+        Bill.consumer_id == payment.consumer_id,
+    ).first()
+    if bill is None:
+        raise HTTPException(404, "Bill not found for this consumer in your association.")
+    already_paid = db.query(func.coalesce(func.sum(PaymentAllocation.amount_applied), 0)).filter(
+        PaymentAllocation.bill_id == bill.id,
+        PaymentAllocation.association_id == association_id,
+    ).scalar() or Decimal("0.00")
+    balance = Decimal(bill.total_amount) - Decimal(already_paid)
+    if balance <= 0:
+        raise HTTPException(409, "This bill is already fully paid.")
+    if payment.amount > balance:
+        raise HTTPException(409, f"Payment exceeds the remaining bill balance of {balance:.2f}.")
+    db.add(PaymentAllocation(
+        association_id=association_id, payment_id=payment.id,
+        bill_id=bill.id, amount_applied=payment.amount,
+    ))
+    remaining = balance - payment.amount
+    bill.status = "paid" if remaining == 0 else "partially_paid"
+
+
+@router.post("/cash", status_code=201)
+def record_cash_payment(
+    data: CashPaymentIn,
+    actor: User = Depends(require_permission("payment.record")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    _consumer_for_association(db, data.consumer_id, association_id)
+    payment = Payment(
+        client_transaction_id=data.client_transaction_id or __import__("uuid").uuid4(),
+        association_id=association_id, consumer_id=data.consumer_id,
+        recorded_by_user_id=actor.id, amount=data.amount,
+        method="cash", status="confirmed", device_captured_at=datetime.now(timezone.utc),
+    )
+    db.add(payment)
+    db.flush()
+    _allocate_payment(db, payment, data.bill_id, association_id)
+    db.add(AuditLog(
+        association_id=association_id, actor_user_id=actor.id,
+        action="payment.cash.record", entity_type="payment", entity_id=str(payment.id),
+        change_summary=f"Cash payment {payment.amount:.2f} recorded for consumer {data.consumer_id}.",
+    ))
+    db.commit()
+    return {"payment_id": str(payment.id), "status": payment.status,
+            "method": payment.method, "amount": str(payment.amount),
+            "recorded_by_user_id": str(actor.id)}
+
+
+@router.post("/online-submissions", status_code=201)
+def record_online_payment_for_verification(
+    data: OnlinePaymentEntryIn,
+    actor: User = Depends(require_permission("payment.verify")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    _consumer_for_association(db, data.consumer_id, association_id)
+    if not data.transaction_reference.strip():
+        raise HTTPException(422, "Transaction reference is required.")
+    payment = Payment(
+        association_id=association_id, consumer_id=data.consumer_id,
+        recorded_by_user_id=actor.id, amount=data.amount,
+        method=data.method, status="pending",
+        transaction_reference=data.transaction_reference.strip(),
+        proof_reference=data.proof_reference.strip() if data.proof_reference else None,
+    )
+    db.add(payment)
+    db.flush()
+    db.add(AuditLog(
+        association_id=association_id, actor_user_id=actor.id,
+        action="payment.online.submit_for_verification", entity_type="payment",
+        entity_id=str(payment.id),
+        change_summary=f"{data.method.upper()} payment {payment.amount:.2f} submitted for verification; reference {payment.transaction_reference}.",
+    ))
+    db.commit()
+    return {"payment_id": str(payment.id), "status": payment.status,
+            "method": payment.method, "amount": str(payment.amount),
+            "transaction_reference": payment.transaction_reference}
+
+
+@router.get("/pending-online")
+def list_pending_online_payments(
+    actor: User = Depends(require_permission("payment.verify")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    rows = db.query(Payment, Consumer).join(
+        Consumer, Consumer.id == Payment.consumer_id
+    ).filter(
+        Payment.association_id == association_id,
+        Payment.status == "pending",
+        Payment.method.in_(["gcash", "maya"]),
+    ).order_by(Payment.received_at.asc()).all()
+    return [{
+        "payment_id": str(payment.id), "consumer_id": str(consumer.id),
+        "account_number": consumer.account_number,
+        "consumer_name": f"{consumer.first_name} {consumer.last_name}",
+        "amount": str(payment.amount), "method": payment.method,
+        "transaction_reference": payment.transaction_reference,
+        "proof_reference": payment.proof_reference,
+        "received_at": payment.received_at,
+        "recorded_by_user_id": str(payment.recorded_by_user_id),
+    } for payment, consumer in rows]
+
+
+@router.post("/{payment_id}/verify")
+def verify_online_payment(
+    payment_id: UUID,
+    data: PaymentVerificationIn,
+    actor: User = Depends(require_permission("payment.verify")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    payment = db.query(Payment).filter(
+        Payment.id == payment_id, Payment.association_id == association_id,
+        Payment.status == "pending", Payment.method.in_(["gcash", "maya"]),
+    ).first()
+    if payment is None:
+        raise HTTPException(404, "Pending online payment not found.")
+    if data.approved:
+        if data.bill_id is None:
+            raise HTTPException(422, "Select the bill to receive this verified payment.")
+        _allocate_payment(db, payment, data.bill_id, association_id)
+        payment.status = "confirmed"
+        action = "payment.online.verify"
+    else:
+        payment.status = "rejected"
+        action = "payment.online.reject"
+    payment.verified_by_user_id = actor.id
+    payment.verified_at = datetime.now(timezone.utc)
+    payment.verification_note = data.note
+    db.add(AuditLog(
+        association_id=association_id, actor_user_id=actor.id,
+        action=action, entity_type="payment", entity_id=str(payment.id),
+        change_summary=f"{payment.method.upper()} payment {payment.amount:.2f} {payment.status}; reviewer {actor.username}; note: {data.note or 'none'}.",
+    ))
+    db.commit()
+    return {"payment_id": str(payment.id), "status": payment.status,
+            "verified_by_user_id": str(actor.id), "verified_at": payment.verified_at}
+
+
+@router.get("")
+def list_payments(
+    actor: User = Depends(require_permission("payment.view")),
+    db: Session = Depends(get_db),
+):
+    association_id = _association_id(actor)
+    rows = db.query(Payment, Consumer).join(
+        Consumer, Consumer.id == Payment.consumer_id
+    ).filter(Payment.association_id == association_id).order_by(
+        Payment.received_at.desc()
+    ).limit(200).all()
+    return [{
+        "payment_id": str(payment.id), "consumer_id": str(consumer.id),
+        "account_number": consumer.account_number,
+        "consumer_name": f"{consumer.first_name} {consumer.last_name}",
+        "amount": str(payment.amount), "method": payment.method,
+        "status": payment.status, "transaction_reference": payment.transaction_reference,
+        "recorded_by_user_id": str(payment.recorded_by_user_id),
+        "verified_by_user_id": str(payment.verified_by_user_id) if payment.verified_by_user_id else None,
+        "received_at": payment.received_at, "verified_at": payment.verified_at,
+    } for payment, consumer in rows]
