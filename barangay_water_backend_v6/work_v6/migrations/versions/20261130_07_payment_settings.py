@@ -25,6 +25,26 @@ def upgrade():
         sa.Column("updated_at", sa.DateTime(timezone=True),
                   server_default=sa.func.now(), nullable=False),
     )
+    # Grant the new settings permission to existing Association Admin roles.
+    op.execute("""
+        INSERT INTO permissions (id, code, description)
+        VALUES (gen_random_uuid(), 'payment.settings.manage',
+                'Manage association GCash and Maya payment account settings')
+        ON CONFLICT (code) DO NOTHING
+    """)
+    op.execute("""
+        INSERT INTO role_permissions (id, role_id, permission_id)
+        SELECT gen_random_uuid(), r.id, p.id
+        FROM roles r
+        CROSS JOIN permissions p
+        WHERE r.scope = 'association'
+          AND r.name = 'Association Admin'
+          AND p.code = 'payment.settings.manage'
+          AND NOT EXISTS (
+              SELECT 1 FROM role_permissions rp
+              WHERE rp.role_id = r.id AND rp.permission_id = p.id
+          )
+    """)
 
 
 def downgrade():
