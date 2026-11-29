@@ -1,9 +1,13 @@
 package ph.barangaywatersystem
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,6 +15,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import ph.barangaywatersystem.data.AppDatabase
 import ph.barangaywatersystem.data.ReadingDao
@@ -141,6 +146,10 @@ private fun MeterReaderLocalScreen(
     var submittingPayment by remember { mutableStateOf(false) }
     var verifyingPaymentId by remember { mutableStateOf("") }
     var paymentReceiptText by remember { mutableStateOf("") }
+    var pairedReceiptPrinters by remember { mutableStateOf<List<PairedReceiptPrinter>>(emptyList()) }
+    var selectedReceiptPrinter by remember { mutableStateOf<String?>(null) }
+    var bluetoothPrintStatus by remember { mutableStateOf("") }
+    var printingReceipt by remember { mutableStateOf(false) }
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
     var loadingPeriods by remember { mutableStateOf(false) }
@@ -161,6 +170,19 @@ private fun MeterReaderLocalScreen(
     var showLocalSample by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Local-only test mode. Use test records only; readings are not uploaded.") }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            pairedReceiptPrinters = BluetoothReceiptPrinter.pairedPrinters(context)
+            bluetoothPrintStatus = if (pairedReceiptPrinters.isEmpty()) {
+                "No paired Bluetooth printer found. Pair your thermal printer in Android Bluetooth settings first."
+            } else "Found ${pairedReceiptPrinters.size} paired Bluetooth device(s). Select your receipt printer."
+        } else {
+            bluetoothPrintStatus = "Bluetooth permission was not granted. Digital receipts remain available in the app."
+        }
+    }
     val readings by dao.observeAll().collectAsState(initial = emptyList())
 
     LaunchedEffect(sessions) {
@@ -921,6 +943,47 @@ private fun MeterReaderLocalScreen(
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("Digital payment receipt", style = MaterialTheme.typography.titleMedium)
                             Text(paymentReceiptText, style = MaterialTheme.typography.bodySmall)
+                            OutlinedButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT >= 31 &&
+                                        context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                                    } else {
+                                        pairedReceiptPrinters = BluetoothReceiptPrinter.pairedPrinters(context)
+                                        bluetoothPrintStatus = if (pairedReceiptPrinters.isEmpty()) {
+                                            "No paired Bluetooth printer found. Pair your printer in Android Bluetooth settings first."
+                                        } else "Select a paired printer below."
+                                    }
+                                }
+                            ) { Text("Find paired Bluetooth receipt printers") }
+                            pairedReceiptPrinters.forEach { printer ->
+                                OutlinedButton(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = { selectedReceiptPrinter = printer.address }
+                                ) {
+                                    Text(if (selectedReceiptPrinter == printer.address) "✓ ${printer.name}" else printer.name)
+                                }
+                            }
+                            if (selectedReceiptPrinter != null) {
+                                Button(
+                                    enabled = !printingReceipt,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        printingReceipt = true
+                                        scope.launch {
+                                            try {
+                                                BluetoothReceiptPrinter.printReceipt(context, selectedReceiptPrinter!!, paymentReceiptText)
+                                                bluetoothPrintStatus = "Receipt sent to the selected Bluetooth printer."
+                                            } catch (error: Exception) {
+                                                bluetoothPrintStatus = error.message ?: "Could not print. Check printer power, pairing, and paper."
+                                            } finally { printingReceipt = false }
+                                        }
+                                    }
+                                ) { Text(if (printingReceipt) "Printing…" else "Print receipt via Bluetooth") }
+                            }
+                            if (bluetoothPrintStatus.isNotBlank()) Text(bluetoothPrintStatus, style = MaterialTheme.typography.bodySmall)
                         }
                     }
                 }
