@@ -22,6 +22,7 @@ class Consumer(Base):
     sitio_purok: Mapped[str | None] = mapped_column(String(160))
     contact_number: Mapped[str | None] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(40), default="active", nullable=False)
+    show_meter_photo: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 class WaterMeter(Base):
@@ -131,6 +132,7 @@ class Payment(Base):
     verified_by_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="RESTRICT"))
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     verification_note: Mapped[str | None] = mapped_column(Text)
+    target_bill_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("bills.id", ondelete="RESTRICT"))
     device_captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
