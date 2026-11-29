@@ -190,6 +190,8 @@ private fun MeterReaderLocalScreen(
     var loadingPaymentOperations by remember { mutableStateOf(false) }
     var submittingPayment by remember { mutableStateOf(false) }
     var verifyingPaymentId by remember { mutableStateOf("") }
+    var paymentProofImages by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
+    var loadingPaymentProofId by remember { mutableStateOf("") }
     var paymentReceiptText by remember { mutableStateOf("") }
     var pairedReceiptPrinters by remember { mutableStateOf<List<PairedReceiptPrinter>>(emptyList()) }
     var selectedReceiptPrinter by remember { mutableStateOf<String?>(null) }
@@ -1315,6 +1317,36 @@ private fun MeterReaderLocalScreen(
                             Text("${pending.account_number} · ${pending.consumer_name}", style = MaterialTheme.typography.titleSmall)
                             Text("${pending.method.uppercase()} · ₱${pending.amount} · Ref: ${pending.transaction_reference.orEmpty()}")
                             Text("Submitted by staff ID: ${pending.recorded_by_user_id}", style = MaterialTheme.typography.bodySmall)
+                            if (pending.has_proof_image) {
+                                TextButton(
+                                    enabled = loadingPaymentProofId.isBlank(),
+                                    onClick = {
+                                        loadingPaymentProofId = pending.payment_id
+                                        scope.launch {
+                                            try {
+                                                val token = sessions.accessToken() ?: error("Session expired")
+                                                val api = ApiClient.create(ApiConfiguration.BASE_URL).create(PaymentApi::class.java)
+                                                val bytes = api.getPaymentProof("Bearer $token", pending.payment_id).bytes()
+                                                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                                    ?: error("The uploaded screenshot could not be displayed.")
+                                                paymentProofImages = paymentProofImages + (pending.payment_id to bitmap.asImageBitmap())
+                                                paymentOperationsStatus = "Payment screenshot loaded securely."
+                                            } catch (_: Exception) {
+                                                paymentOperationsStatus = "Unable to load payment screenshot. Check payment.verify permission and connection."
+                                            } finally { loadingPaymentProofId = "" }
+                                        }
+                                    }
+                                ) { Text(if (loadingPaymentProofId == pending.payment_id) "Loading screenshot…" else "View payment screenshot") }
+                                paymentProofImages[pending.payment_id]?.let { proof ->
+                                    Image(
+                                        bitmap = proof,
+                                        contentDescription = "Consumer payment screenshot",
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp)
+                                    )
+                                }
+                            } else {
+                                Text("No screenshot attached. Verify using the transaction reference and transfer records.", style = MaterialTheme.typography.bodySmall)
+                            }
                             val matchingBills = outstandingBills.filter { it.consumer_id == pending.consumer_id }
                             if (matchingBills.isEmpty()) {
                                 Text("No outstanding bill is available for this consumer. Resolve the bill before confirming payment.", style = MaterialTheme.typography.bodySmall)
