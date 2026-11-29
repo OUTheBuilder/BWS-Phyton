@@ -4,6 +4,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 
 data class AssociationRoleRecord(
@@ -38,12 +39,39 @@ data class AssociationStaffRecord(
     val must_change_password: Boolean
 )
 
+
+data class PermissionCatalogItem(
+    val code: String,
+    val description: String
+)
+
+data class RolePermissionUpdateRequest(
+    val permission_codes: List<String>
+)
+
+data class RolePermissionUpdateResponse(
+    val role_id: String,
+    val permission_codes: List<String>
+)
+
 interface StaffApi {
     @GET("api/v1/organizations/associations/{associationId}/roles")
     suspend fun listRoles(
         @Header("Authorization") bearer: String,
         @Path("associationId") associationId: String
     ): List<AssociationRoleRecord>
+
+    @GET("api/v1/organizations/permissions/catalog")
+    suspend fun permissionCatalog(
+        @Header("Authorization") bearer: String
+    ): List<PermissionCatalogItem>
+
+    @PUT("api/v1/organizations/roles/{roleId}/permissions")
+    suspend fun replaceRolePermissions(
+        @Header("Authorization") bearer: String,
+        @Path("roleId") roleId: String,
+        @Body request: RolePermissionUpdateRequest
+    ): RolePermissionUpdateResponse
 
     @GET("api/v1/staff")
     suspend fun listStaff(
