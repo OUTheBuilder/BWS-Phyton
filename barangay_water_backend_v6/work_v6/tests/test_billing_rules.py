@@ -26,3 +26,18 @@ def test_percentage_penalty_uses_cents_rounding():
     assert calculate_overdue_penalty(
         Decimal("10.01"), "percentage", Decimal("2.50")
     ) == Decimal("0.25")
+
+
+@pytest.mark.parametrize(
+    ("base", "penalties", "paid", "expected"),
+    [
+        ("100.00", "10.00", "30.00", "80.00"),
+        ("100.00", "10.00", "110.00", "0.00"),
+        ("100.00", "10.00", "120.00", "0.00"),
+        ("100.00", "0.00", "100.00", "0.00"),
+    ],
+)
+def test_remaining_bill_balance_includes_penalties_and_never_goes_negative(base, penalties, paid, expected):
+    from app.core.billing_rules import remaining_bill_balance
+
+    assert remaining_bill_balance(Decimal(base), Decimal(penalties), Decimal(paid)) == Decimal(expected)
