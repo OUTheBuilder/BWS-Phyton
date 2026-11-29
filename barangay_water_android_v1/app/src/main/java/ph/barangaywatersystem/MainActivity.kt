@@ -25,6 +25,8 @@ import ph.barangaywatersystem.network.ConsumerApi
 import ph.barangaywatersystem.network.ConsumerRecord
 import ph.barangaywatersystem.network.BillingPeriodApi
 import ph.barangaywatersystem.network.BillingPeriodRecord
+import ph.barangaywatersystem.network.OutstandingReadingsApi
+import ph.barangaywatersystem.network.OutstandingReadingConsumer
 import ph.barangaywatersystem.network.StaffProfile
 import ph.barangaywatersystem.sync.SyncWorker
 import java.time.OffsetDateTime
@@ -73,6 +75,9 @@ private fun MeterReaderLocalScreen(
     var billingPeriods by remember { mutableStateOf<List<BillingPeriodRecord>>(emptyList()) }
     var billingPeriodStatus by remember { mutableStateOf("") }
     var loadingPeriods by remember { mutableStateOf(false) }
+    var outstandingConsumers by remember { mutableStateOf<List<OutstandingReadingConsumer>>(emptyList()) }
+    var outstandingStatus by remember { mutableStateOf("") }
+    var loadingOutstanding by remember { mutableStateOf(false) }
 
     var account by remember { mutableStateOf("") }
     var consumerId by remember { mutableStateOf("") }
@@ -279,6 +284,43 @@ private fun MeterReaderLocalScreen(
                             billingPeriodStatus = "Selected ${period.period_code} (${period.status})."
                         }
                     ) { Text("${period.period_code} · ${period.status}") }
+                }
+            }
+        }
+        if (periodId.isNotBlank()) {
+            Button(
+                enabled = profile != null && profile?.must_change_password == false && !loadingOutstanding && ApiConfiguration.BASE_URL.isNotBlank(),
+                onClick = {
+                    loadingOutstanding = true
+                    outstandingStatus = "Loading outstanding readings…"
+                    scope.launch {
+                        try {
+                            val token = sessions.accessToken() ?: error("Session expired")
+                            outstandingConsumers = ApiClient.create(ApiConfiguration.BASE_URL).create(OutstandingReadingsApi::class.java)
+                                .listOutstanding("Bearer $token", periodId)
+                            outstandingStatus = "Found ${outstandingConsumers.size} outstanding readings in this period."
+                        } catch (_: Exception) {
+                            outstandingStatus = "Could not load outstanding readings. Check period selection and reading.view permission."
+                        } finally { loadingOutstanding = false }
+                    }
+                }
+            ) { Text(if (loadingOutstanding) "Loading…" else "Load outstanding readings") }
+            if (outstandingStatus.isNotBlank()) Text(outstandingStatus, style = MaterialTheme.typography.bodySmall)
+            if (outstandingConsumers.isNotEmpty()) {
+                LazyColumn(Modifier.heightIn(max = 220.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    items(outstandingConsumers) { consumer ->
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text("${consumer.account_number} · ${consumer.first_name} ${consumer.last_name}")
+                                Text(consumer.address, style = MaterialTheme.typography.bodySmall)
+                                OutlinedButton(onClick = {
+                                    account = consumer.account_number
+                                    consumerId = consumer.consumer_id
+                                    consumerStatus = "Selected ${consumer.account_number} from outstanding readings."
+                                }) { Text("Use for reading") }
+                            }
+                        }
+                    }
                 }
             }
         }
