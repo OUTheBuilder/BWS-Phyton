@@ -84,6 +84,7 @@ private fun MeterReaderLocalScreen(
     var periodId by remember { mutableStateOf("") }
     var previous by remember { mutableStateOf("") }
     var current by remember { mutableStateOf("") }
+    var showLocalSample by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Local-only test mode. Use test records only; readings are not uploaded.") }
     val scope = rememberCoroutineScope()
     val readings by dao.observeAll().collectAsState(initial = emptyList())
@@ -325,47 +326,52 @@ private fun MeterReaderLocalScreen(
             }
         }
         Divider()
-        Text("Local sample entry", style = MaterialTheme.typography.titleMedium)
-        OutlinedTextField(account, { account = it }, label = { Text("Test account number") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(consumerId, { consumerId = it }, label = { Text("Consumer ID") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(periodId, { periodId = it }, label = { Text("Billing period ID (or select above)") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(previous, { previous = it }, label = { Text("Previous reading") }, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(current, { current = it }, label = { Text("Present reading") }, modifier = Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                val prev = previous.toBigDecimalOrNull()
-                val curr = current.toBigDecimalOrNull()
-                if (account.isBlank() || consumerId.isBlank() || periodId.isBlank() || prev == null || curr == null || prev < java.math.BigDecimal.ZERO || curr < prev) {
-                    message = "Enter all IDs and valid non-negative readings. Present reading must not be less than previous reading."
-                } else {
-                    val row = ReadingEntity(
-                        clientSubmissionId = UUID.randomUUID().toString(),
-                        consumerId = consumerId.trim(), accountNumber = account.trim(), consumerName = "",
-                        billingPeriodId = periodId.trim(), previousReading = prev.toPlainString(), currentReading = curr.toPlainString(),
-                        deviceCapturedAt = OffsetDateTime.now().toString(), deviceKey = sessions.deviceKey(),
-                        deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".take(80)
-                    )
-                    scope.launch {
-                        try {
-                            if (dao.hasReadingForPeriod(row.consumerId, row.billingPeriodId)) {
-                                message = "A local reading already exists for this consumer and billing period. Review the saved record instead of creating a duplicate."
-                            } else {
-                                dao.insert(row)
-                                if (profile != null && profile?.must_change_password == false) { onQueueSync(); message = "Saved locally and queued for server sync. Check the row status below for the confirmed result." } else { message = "Saved locally. Sign in and complete any required account setup before syncing." }
-                                account = ""; consumerId = ""; periodId = ""; previous = ""; current = ""
+        OutlinedButton(onClick = { showLocalSample = !showLocalSample }, modifier = Modifier.fillMaxWidth()) {
+            Text(if (showLocalSample) "Hide local sample tools" else "Show local sample tools")
+        }
+        if (showLocalSample) {
+            OutlinedTextField(account, { account = it }, label = { Text("Test account number") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(consumerId, { consumerId = it }, label = { Text("Consumer ID") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(periodId, { periodId = it }, label = { Text("Billing period ID (or select above)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(previous, { previous = it }, label = { Text("Previous reading") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(current, { current = it }, label = { Text("Present reading") }, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    val prev = previous.toBigDecimalOrNull()
+                    val curr = current.toBigDecimalOrNull()
+                    if (account.isBlank() || consumerId.isBlank() || periodId.isBlank() || prev == null || curr == null || prev < java.math.BigDecimal.ZERO || curr < prev) {
+                        message = "Enter all IDs and valid non-negative readings. Present reading must not be less than previous reading."
+                    } else {
+                        val row = ReadingEntity(
+                            clientSubmissionId = UUID.randomUUID().toString(),
+                            consumerId = consumerId.trim(), accountNumber = account.trim(), consumerName = "",
+                            billingPeriodId = periodId.trim(), previousReading = prev.toPlainString(), currentReading = curr.toPlainString(),
+                            deviceCapturedAt = OffsetDateTime.now().toString(), deviceKey = sessions.deviceKey(),
+                            deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".take(80)
+                        )
+                        scope.launch {
+                            try {
+                                if (dao.hasReadingForPeriod(row.consumerId, row.billingPeriodId)) {
+                                    message = "A local reading already exists for this consumer and billing period. Review the saved record instead of creating a duplicate."
+                                } else {
+                                    dao.insert(row)
+                                    if (profile != null && profile?.must_change_password == false) { onQueueSync(); message = "Saved locally and queued for server sync. Check the row status below for the confirmed result." } else { message = "Saved locally. Sign in and complete any required account setup before syncing." }
+                                    account = ""; consumerId = ""; periodId = ""; previous = ""; current = ""
+                                }
+                            } catch (e: Exception) {
+                                message = "Could not save locally: ${e.message ?: "database error"}"
                             }
-                        } catch (e: Exception) {
-                            message = "Could not save locally: ${e.message ?: "database error"}"
                         }
                     }
-                }
-            }) { Text("Save locally") }
-            OutlinedButton(onClick = {
-                onQueueSync()
-                message = if (profile != null) "Sync queued. A row changes to SYNCED only after a matching server confirmation." else "Sign in first; readings remain stored locally until an authenticated sync can run."
-            }) { Text("Queue sync") }
+                }) { Text("Save locally") }
+                OutlinedButton(onClick = {
+                    onQueueSync()
+                    message = if (profile != null) "Sync queued. A row changes to SYNCED only after a matching server confirmation." else "Sign in first; readings remain stored locally until an authenticated sync can run."
+                }) { Text("Queue sync") }
+            }
+            Text(message, style = MaterialTheme.typography.bodySmall)
+    
         }
-        Text(message, style = MaterialTheme.typography.bodySmall)
         Text("Saved local test readings (${readings.size})", style = MaterialTheme.typography.titleMedium)
         LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(readings) { item ->
