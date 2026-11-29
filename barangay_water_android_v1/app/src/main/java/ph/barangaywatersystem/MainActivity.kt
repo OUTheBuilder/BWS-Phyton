@@ -517,6 +517,7 @@ private fun MeterReaderLocalScreen(
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text("Billing period: ${bill.period_code}", style = MaterialTheme.typography.titleSmall)
+                        Text("Bill: PHP ${bill.base_amount} · Overdue penalty: PHP ${bill.penalty_amount}")
                         Text("Total: PHP ${bill.total_amount} · Paid: PHP ${bill.amount_paid}")
                         Text("Remaining balance: PHP ${bill.balance} · Status: ${bill.status}")
                         Text("Due: ${bill.due_at.orEmpty()}", style = MaterialTheme.typography.bodySmall)
