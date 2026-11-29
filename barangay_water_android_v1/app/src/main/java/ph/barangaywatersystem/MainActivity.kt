@@ -715,6 +715,7 @@ private fun MeterReaderLocalScreen(
                             Text("${consumer.account_number} · ${consumer.first_name} ${consumer.last_name}")
                             Text(consumer.address, style = MaterialTheme.typography.bodySmall)
                             Text("ID: ${consumer.id} · ${consumer.status}", style = MaterialTheme.typography.bodySmall)
+                            Text(if (consumer.has_selfie) "Selfie: on file" else "Selfie: missing", style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(onClick = {
                                 account = consumer.account_number
                                 consumerId = consumer.id
