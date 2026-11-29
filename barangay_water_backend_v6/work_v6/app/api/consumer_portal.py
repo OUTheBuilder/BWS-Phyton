@@ -1,7 +1,7 @@
 from decimal import Decimal
 from typing import Literal
 from uuid import UUID
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -103,9 +103,9 @@ def consumer_readings(actor: User = Depends(get_current_user), db: Session = Dep
                 ReadingSubmission.linked_reading_id == reading.id,
                 ReadingSubmission.association_id == consumer.association_id,
                 ReadingSubmission.status == "SYNCED",
-                ReadingSubmission.photo_reference.isnot(None),
+                ReadingSubmission.photo_image.isnot(None),
             ).order_by(ReadingSubmission.received_at.desc()).first()
-            photo = submission.photo_reference if submission else None
+            photo = f"/api/v1/consumer-portal/readings/{reading.id}/photo" if submission else None
         items.append({
             "reading_id": str(reading.id),
             "period_code": period.period_code,
@@ -117,6 +117,37 @@ def consumer_readings(actor: User = Depends(get_current_user), db: Session = Dep
             "comment": reading.comment,
         })
     return {"items": items, "meter_photo_visible": consumer.show_meter_photo}
+
+
+@router.get("/readings/{reading_id}/photo")
+def consumer_reading_photo(
+    reading_id: UUID,
+    actor: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    consumer = _consumer(actor, db)
+    if not consumer.show_meter_photo:
+        raise HTTPException(403, "Your association has not enabled meter photo visibility.")
+    reading = db.query(MeterReading).filter(
+        MeterReading.id == reading_id,
+        MeterReading.association_id == consumer.association_id,
+        MeterReading.consumer_id == consumer.id,
+    ).first()
+    if reading is None:
+        raise HTTPException(404, "Meter reading not found.")
+    submission = db.query(ReadingSubmission).filter(
+        ReadingSubmission.linked_reading_id == reading.id,
+        ReadingSubmission.association_id == consumer.association_id,
+        ReadingSubmission.status == "SYNCED",
+        ReadingSubmission.photo_image.isnot(None),
+    ).order_by(ReadingSubmission.received_at.desc()).first()
+    if submission is None:
+        raise HTTPException(404, "No meter photo is available for this reading.")
+    return Response(
+        content=submission.photo_image,
+        media_type=submission.photo_content_type or "application/octet-stream",
+        headers={"Cache-Control": "no-store, private", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.get("/payment-accounts")
