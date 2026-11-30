@@ -6,6 +6,8 @@ import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Query
 
+data class SupabaseOfficialReceipt(val receipt_number:String,val issued_at:String,val issued_by_user_id:String)
+
 data class SupabaseOutstandingBillRecord(
     val bill_id: String,
     val consumer_id: String,
@@ -69,6 +71,13 @@ data class ReviewSupabaseElectronicPaymentRequest(
 )
 
 interface SupabasePaymentOperationsApi {
+    @GET("rest/v1/payment_receipts")
+    suspend fun getOfficialReceipt(
+        @Header("apikey") anonKey:String,@Header("Authorization") bearerToken:String,
+        @Query("select") select:String = "receipt_number,issued_at,issued_by_user_id",
+        @Query("payment_id") paymentFilter:String
+    ):List<SupabaseOfficialReceipt>
+
     @GET("rest/v1/association_outstanding_bills")
     suspend fun outstandingBills(
         @Header("apikey") anonKey: String,
