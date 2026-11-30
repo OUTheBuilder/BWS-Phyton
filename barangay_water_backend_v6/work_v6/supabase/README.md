@@ -238,6 +238,14 @@ The reader must first be provisioned in Supabase, have the correct association r
 Important integration boundary: the large existing Compose workspace still contains legacy FastAPI calls for consumer management, billing-period/outstanding-consumer loading, payment settings and operations, and other staff screens. Only authentication/session restore, initial password change, device enrollment request, and the outbox sync path have been switched to Supabase so far. The older API screens are not yet Supabase-connected. The app build has not yet been confirmed successful by GitHub Actions, and no APK is ready to install from this change set until that build passes.
 
 
+
+## Phase 15: reader query view
+
+Migration: `migrations/202611300015_phase15_reader_query_views.sql`
+
+Adds a security-invoker view for outstanding consumers in open/reading billing periods. It only returns consumers the signed-in reader is assigned to, or all association consumers when the reader has `meter.reading.read`. The Android reading panel now queries Supabase for billing periods and outstanding consumers when the project is configured.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
