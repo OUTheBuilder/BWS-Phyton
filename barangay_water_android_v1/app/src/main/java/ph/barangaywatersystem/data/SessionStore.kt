@@ -51,6 +51,7 @@ class SessionStore(context: Context) {
         val access = encrypt(accessToken)
         val refresh = encrypt(refreshToken)
         val previousAssociation = preferences.getString(KEY_ASSOCIATION_ID, null)
+        val previousUserId = preferences.getString(KEY_USER_ID, null)
         val editor = preferences.edit()
             .putString(KEY_TOKEN, Base64.encodeToString(access.first, Base64.NO_WRAP))
             .putString(KEY_IV, Base64.encodeToString(access.second, Base64.NO_WRAP))
@@ -59,7 +60,7 @@ class SessionStore(context: Context) {
             .putString(KEY_USER_ID, userId)
             .putString(KEY_USERNAME, username)
             .putString(KEY_ASSOCIATION_ID, associationId)
-        if (previousAssociation != associationId) editor.remove(KEY_DEVICE_ID)
+        if (previousAssociation != associationId || previousUserId != userId) editor.remove(KEY_DEVICE_ID)
         editor.apply()
     }
 
