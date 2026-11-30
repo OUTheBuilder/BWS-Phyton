@@ -335,6 +335,14 @@ Adds permission-checked RPCs to create a new versioned association rate plan and
 
 Grant `billing.rate.manage` and `billing.settings.manage` only to authorized association staff. Bill generation still requires all active consumers to have synced readings and no pending corrections. The UI and SQL are committed but not yet run against the live Supabase database.
 
+
+## Phase 25: reader device approval queue
+
+Migration: `migrations/202611300025_phase25_device_admin_view.sql`
+
+Adds a security-invoker view exposing enrolled reader device names, owner, status and approval timestamps only to users with `reading.device.approve`. The Android staff workspace now includes a queue to approve pending devices and revoke authorized devices. The database prevents a reader from approving their own device. Device keys are never exposed by the view.
+
+
 ## Remaining work
 
 The Supabase connection is still a partial integration, not a production deployment. The next tasks are:
@@ -347,4 +355,4 @@ The Supabase connection is still a partial integration, not a production deploym
 6. Complete staff and consumer account recovery, association settings, announcements deletion moderation, notifications/push delivery, and audit-history screens.
 7. Execute all reviewed migrations in Supabase, deploy the Edge Functions, and run cross-association RLS/security tests with separate test users before real data is entered.
 
-**Deployment status:** migrations 001–024 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
+**Deployment status:** migrations 001–025 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
