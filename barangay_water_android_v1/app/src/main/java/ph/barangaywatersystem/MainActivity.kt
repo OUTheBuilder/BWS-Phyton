@@ -768,9 +768,16 @@ private fun MeterReaderLocalScreen(
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val bytes = ApiClient.create(backendBaseUrl)
-                                                .create(ConsumerPortalApi::class.java)
-                                                .meterPhoto("Bearer $token", reading.reading_id).bytes()
+                                            val bytes = if (SupabaseConfiguration.isConfigured()) {
+                                                ApiClient.create(SupabaseConfiguration.projectUrl)
+                                                    .create(SupabaseStorageApi::class.java)
+                                                    .downloadPrivateObject(SupabaseConfiguration.anonKey,"Bearer $token",
+                                                        "meter-reading-photos",reading.photo_reference!!).bytes()
+                                            } else {
+                                                ApiClient.create(backendBaseUrl)
+                                                    .create(ConsumerPortalApi::class.java)
+                                                    .meterPhoto("Bearer $token", reading.reading_id).bytes()
+                                            }
                                             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                                                 ?: error("The server returned an unreadable image.")
                                             consumerMeterPhotos = consumerMeterPhotos + (reading.reading_id to bitmap.asImageBitmap())
