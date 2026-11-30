@@ -1166,8 +1166,8 @@ private fun MeterReaderLocalScreen(
                                 }
                                 selectedStaffRoleId = associationRoles.firstOrNull { it.name.equals(requestedRoleName,true) }?.id ?: selectedStaffRoleId
                                 selectedRolePermissions = if (requestedRoleName.equals("Treasurer", ignoreCase = true)) {
-                                    setOf("consumer.view", "billing.view", "payment.view", "payment.record",
-                                        "payment.verify", "payment.settings.manage", "audit.view")
+                                    setOf("consumer.read", "billing.manage", "payment.read", "payment.cash.record",
+                                        "payment.verify", "payment.settings.manage", "audit.read", "reading.request")
                                 } else emptySet()
                                 newRoleName = ""
                                 staffStatus = if (requestedRoleName.equals("Treasurer", ignoreCase = true)) {
@@ -1365,9 +1365,18 @@ private fun MeterReaderLocalScreen(
                             scope.launch {
                                 try {
                                     val token = sessions.accessToken() ?: error("Session expired")
-                                    val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
-                                    api.deactivateStaff("Bearer $token", target.id)
-                                    associationStaff = api.listStaff("Bearer $token")
+                                    if (SupabaseConfiguration.isConfigured()) {
+                                        val associationId = sessions.associationId() ?: error("No association assigned")
+                                        val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseStaffManagementApi::class.java)
+                                        api.deactivateStaff(SupabaseConfiguration.anonKey,"Bearer $token",
+                                            DeactivateSupabaseStaffRequest(associationId,target.id))
+                                        associationStaff = api.listStaff(SupabaseConfiguration.anonKey,"Bearer $token",
+                                            associationFilter="eq.$associationId").map { it.toAssociationStaffRecord() }
+                                    } else {
+                                        val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
+                                        api.deactivateStaff("Bearer $token", target.id)
+                                        associationStaff = api.listStaff("Bearer $token")
+                                    }
                                     staffStatus = "Deactivated ${target.username}. Existing audit records were preserved."
                                     staffPendingDeactivation = null
                                 } catch (_: Exception) {
