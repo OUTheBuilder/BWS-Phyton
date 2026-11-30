@@ -53,4 +53,22 @@ Apply after Phase 2 and verify the new tables have RLS enabled. The SQL has been
 
 ## Next phases
 
-Next: private Storage buckets and access rules for consumer selfies, meter photos, and payment proofs; then Edge Functions/RPC workflows for provisioning, reading sync, billing, payment verification, and audit-safe updates; finally Android integration and cross-association security tests.
+## Phase 4: private file storage and staff provisioning
+
+Storage migration: `migrations/202611300004_phase4_private_storage.sql`
+
+Creates private buckets for consumer selfies, meter-reading photos, and payment proofs. Object names must begin with the association UUID, for example `<association_uuid>/<consumer_uuid>/selfie.jpg`. Upload/replace/delete policies require the matching association permission; reads are tenant-scoped. The migration also seeds permission codes used by these workflows.
+
+Edge Function: `functions/provision-staff/index.ts`
+
+This function provisions a Supabase Auth user, profile, association membership, and role assignment. It checks the caller's `staff.account.create` permission using the caller's JWT, validates that the selected role belongs to the requested association, rolls back partially created records on failure, and records an audit event. The temporary password is never returned by the function. The association administrator must securely provide it to the staff member using the printed-slip process.
+
+### Deploying the Edge Function
+
+From the Supabase CLI in this folder's project root, configure the project link and server secrets, then deploy `provision-staff`. Required server secrets are `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`. Keep the service-role key only in Edge Function secrets; never put it in GitHub or the APK. Before calling the function, create the relevant association role and grant it the `staff.account.create` permission.
+
+These Phase 4 files are committed to GitHub but have not been executed or deployed to the live Supabase project. Test with two separate association users before real account provisioning.
+
+## Remaining work
+
+Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
