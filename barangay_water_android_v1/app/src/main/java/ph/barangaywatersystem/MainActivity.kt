@@ -646,6 +646,12 @@ private fun MeterReaderLocalScreen(
                     accessToken = sessions.accessToken().orEmpty()
                 )
             }
+            if (profile!!.account_type != "consumer") {
+                SupabaseReadingCorrectionPanel(
+                    associationId = sessions.associationId()!!,
+                    accessToken = sessions.accessToken().orEmpty()
+                )
+            }
         }
 
         if (profile?.account_type == "consumer") {
