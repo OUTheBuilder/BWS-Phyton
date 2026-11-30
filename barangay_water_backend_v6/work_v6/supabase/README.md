@@ -206,6 +206,18 @@ Adds:
 Grant `reading.schedule.manage`, `reading.assignment.manage`, and `reading.request` to the appropriate association roles. A route can be replaced by submitting its new ordered consumer list. The migration is committed but has not been executed or tested against the live Supabase project. Schedule storage is implemented; an external scheduler/notification delivery service is still required to create recurring tasks automatically. In-app notifications are stored in the notification inbox; push delivery is not configured yet.
 
 
+
+## Phase 13: meter-reader device enrollment and approval
+
+Migration: `migrations/202611300013_phase13_device_enrollment.sql`
+
+Adds a two-step device process. A meter reader with the required enrollment and reading permissions registers a device, which remains `pending`. A separate user with `reading.device.approve` approves or revokes it; a reader cannot approve their own device. Approval/revocation records the actor and timestamp, writes an audit event, and sends an in-app notification to the reader. The Phase 5 reading-sync RPC already requires the device to be authorized and owned by the signed-in reader.
+
+Android API contract: `barangay_water_android_v1/app/src/main/java/ph/barangaywatersystem/network/SupabaseDeviceEnrollmentApi.kt`. This is not yet wired to a device-registration screen or a persistent installation identifier. The app must generate and securely retain a stable per-installation device key; do not use an account password or Supabase secret as the device key.
+
+The Phase 13 migration and Android API contract are committed but have not been executed or tested against the live project.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
