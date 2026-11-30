@@ -1808,6 +1808,8 @@ private fun MeterReaderLocalScreen(
                             deviceCapturedAt = OffsetDateTime.now().toString(), deviceKey = sessions.deviceKey(),
                             deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".take(80),
                             readerUsername = sessions.username().orEmpty(),
+                            associationId = sessions.associationId().orEmpty(),
+                            deviceId = sessions.deviceId(),
                             meterPhotoBase64 = meterPhotoBase64,
                             meterPhotoContentType = meterPhotoContentType
                         )
