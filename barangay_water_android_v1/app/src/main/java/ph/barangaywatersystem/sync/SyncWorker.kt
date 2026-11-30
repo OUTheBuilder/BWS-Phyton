@@ -100,7 +100,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 }
                 if (unresolved) Result.retry() else Result.success()
             } catch (e: HttpException) {
-                if (e.code() == 401 || e.code() == 403) Result.failure() else Result.retry()
+                if (e.code() == 401) {
+                    pending.forEach { dao.updateSyncStatus(it.clientSubmissionId, "AUTH_REQUIRED", "Sign in again before synchronizing.") }
+                    Result.failure()
+                } else if (e.code() == 403) {
+                    pending.forEach { dao.updateSyncStatus(it.clientSubmissionId, "WAITING_DEVICE_APPROVAL", "Supabase denied synchronization. Confirm the device is approved and the reader has permission.") }
+                    Result.failure()
+                } else Result.retry()
             } catch (_: IOException) {
                 Result.retry()
             } catch (e: IllegalArgumentException) {
