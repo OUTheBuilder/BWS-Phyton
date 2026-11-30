@@ -71,6 +71,7 @@ import ph.barangaywatersystem.network.SupabaseSessionRepository
 import ph.barangaywatersystem.network.SupabaseReadingQueryApi
 import ph.barangaywatersystem.network.SupabasePaymentSettingsApi
 import ph.barangaywatersystem.network.SaveSupabasePaymentSettingsRequest
+import ph.barangaywatersystem.network.SupabasePaymentOperationsApi
 import ph.barangaywatersystem.sync.SyncWorker
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1310,12 +1311,24 @@ private fun MeterReaderLocalScreen(
                         scope.launch {
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
-                                val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
-                                outstandingBills = api.outstandingBills("Bearer $token").items
-                                try {
-                                    pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
-                                } catch (_: Exception) {
-                                    pendingOnlinePayments = emptyList()
+                                if (SupabaseConfiguration.isConfigured()) {
+                                    val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                    val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabasePaymentOperationsApi::class.java)
+                                    outstandingBills = api.outstandingBills(SupabaseConfiguration.anonKey, "Bearer $token",
+                                        associationFilter = "eq.$associationId").map { b ->
+                                        OutstandingBillRecord(b.bill_id,b.consumer_id,b.account_number,b.consumer_name,b.billing_period_id,
+                                            b.total_amount,b.amount_paid,b.balance,b.due_at,b.status)
+                                    }
+                                    pendingOnlinePayments = api.pendingElectronicPayments(SupabaseConfiguration.anonKey, "Bearer $token",
+                                        associationFilter = "eq.$associationId").map { p ->
+                                        PendingOnlinePaymentRecord(p.payment_id,p.consumer_id,p.account_number,p.consumer_name,p.amount,
+                                            p.method,p.transaction_reference,p.proof_reference,p.has_proof_image,p.received_at,p.recorded_by_user_id)
+                                    }
+                                } else {
+                                    val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
+                                    outstandingBills = api.outstandingBills("Bearer $token").items
+                                    try { pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token") }
+                                    catch (_: Exception) { pendingOnlinePayments = emptyList() }
                                 }
                                 paymentOperationsStatus = "Loaded ${outstandingBills.size} outstanding bills and ${pendingOnlinePayments.size} pending online payments. Available actions depend on your assigned permissions."
                             } catch (_: Exception) {
