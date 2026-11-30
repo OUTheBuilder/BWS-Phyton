@@ -635,6 +635,12 @@ private fun MeterReaderLocalScreen(
                 )
             }
             if (profile!!.account_type != "consumer") {
+                SupabasePaymentStaffPanel(
+                    associationId = sessions.associationId()!!,
+                    accessToken = sessions.accessToken().orEmpty()
+                )
+            }
+            if (profile!!.account_type != "consumer") {
                 SupabaseDeviceAdminPanel(
                     associationId = sessions.associationId()!!,
                     accessToken = sessions.accessToken().orEmpty()
