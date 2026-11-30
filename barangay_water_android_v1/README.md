@@ -29,12 +29,13 @@ The Supabase project must have the reviewed SQL migrations applied in numerical 
 - The treasurer's GCash/Maya association account settings panel reads and saves through an authenticated Supabase RPC.
 - The treasurer panel loads outstanding bills and pending electronic payments from Supabase, records authorized cash collections, and verifies GCash/Maya payments against a selected bill through authenticated RPCs. It generates a digital receipt text containing the payment ID and responsible user.
 - The consumer portal loads the signed-in consumer's bills, meter readings, payment history, and association payment destinations from Supabase; it displays meter photos only when visible and submits GCash/Maya payment references with optional private proof-image uploads.
+- Consumer registration uploads the required selfie to private Storage and calls the server-side provisioning function to create the consumer record and Auth login; the generated login email and temporary password are shown once on a printable account slip.
 - Existing local reading outbox, local corrections, and sync status display remain available.
 - GitHub Actions automatically attempts a debug APK build on Android project changes.
 
 ## Still incomplete
 
-- The rest of the Compose workspace still contains legacy FastAPI calls: consumer registration/account provisioning, staff and role management, penalty settings, and several other panels are not yet Supabase-connected.
+- The rest of the Compose workspace still contains legacy FastAPI calls: staff and role management, penalty settings, and several other panels are not yet Supabase-connected.
 - No complete association selector is implemented for accounts belonging to multiple associations; the current Supabase login intentionally stops and asks for an administrator to resolve multi-association access.
 - Reader device approval management screen, reading assignment download/route management, correction approval UI, comment deletion moderation controls, billing generation, payment proof viewing for treasurers, official receipt numbering, overdue scheduling, disconnection screens, and Bluetooth receipt printing still need integration and testing.
 - Consumer selfie and payment-proof uploads are not yet wired to the screens.
