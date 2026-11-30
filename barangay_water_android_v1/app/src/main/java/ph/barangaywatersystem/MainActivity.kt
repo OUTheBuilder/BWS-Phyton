@@ -1271,7 +1271,11 @@ private fun MeterReaderLocalScreen(
                         Divider()
                     }
                     OutlinedTextField(newStaffUsername, { newStaffUsername = it }, label = { Text("Staff username *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    OutlinedTextField(newStaffPassword, { newStaffPassword = it }, label = { Text("Temporary password (12+ characters) *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    if (!SupabaseConfiguration.isConfigured()) {
+                        OutlinedTextField(newStaffPassword, { newStaffPassword = it }, label = { Text("Temporary password (12+ characters) *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    } else {
+                        Text("A strong temporary password will be generated automatically and shown once on the printed staff account slip.", style = MaterialTheme.typography.bodySmall)
+                    }
                     OutlinedTextField(newStaffFirstName, { newStaffFirstName = it }, label = { Text("First name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(newStaffMiddleName, { newStaffMiddleName = it }, label = { Text("Middle name (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     OutlinedTextField(newStaffLastName, { newStaffLastName = it }, label = { Text("Last name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
@@ -1287,19 +1291,31 @@ private fun MeterReaderLocalScreen(
                             scope.launch {
                                 try {
                                     val token = sessions.accessToken() ?: error("Session expired")
-                                    val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
-                                    val created = api.createStaff("Bearer $token", StaffCreateRequest(
-                                        username = newStaffUsername.trim(),
-                                        temporary_password = newStaffPassword,
-                                        first_name = newStaffFirstName.trim(),
-                                        middle_name = newStaffMiddleName.trim().ifBlank { null },
-                                        last_name = newStaffLastName.trim(),
-                                        role_id = selectedStaffRoleId
-                                    ))
-                                    staffSlip = "STAFF ACCOUNT SLIP\nName: ${newStaffFirstName.trim()} ${newStaffLastName.trim()}\nUsername: ${created.username}\nTemporary password: ${newStaffPassword}\nRole: ${created.role}\n\nChange this password immediately after first sign-in."
+                                    if (SupabaseConfiguration.isConfigured()) {
+                                        val associationId = sessions.associationId() ?: error("No association assigned")
+                                        val temporaryPassword = UUID.randomUUID().toString().replace("-","") + "Aa1!"
+                                        val loginEmail = "bws-staff-${UUID.randomUUID()}@example.com"
+                                        val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseStaffManagementApi::class.java)
+                                        val created = api.provisionStaff(SupabaseConfiguration.anonKey,"Bearer $token",
+                                            ProvisionSupabaseStaffRequest(associationId,selectedStaffRoleId,loginEmail,temporaryPassword,
+                                                newStaffFirstName.trim(),newStaffMiddleName.trim().ifBlank { null },
+                                                newStaffLastName.trim(),newStaffUsername.trim()))
+                                        val roleName = associationRoles.firstOrNull { it.id == selectedStaffRoleId }?.name.orEmpty()
+                                        staffSlip = "BARANGAY WATER SYSTEM\\nSTAFF ACCOUNT SLIP\\nName: ${newStaffFirstName.trim()} ${newStaffLastName.trim()}\\nStaff username: ${newStaffUsername.trim()}\\nLogin email: ${created.email}\\nTemporary password: $temporaryPassword\\nRole: $roleName\\n\\nChange this password immediately after first sign-in. Keep this slip private."
+                                        associationStaff = api.listStaff(SupabaseConfiguration.anonKey,"Bearer $token",associationFilter="eq.$associationId")
+                                            .map { it.toAssociationStaffRecord() }
+                                    } else {
+                                        val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
+                                        val created = api.createStaff("Bearer $token", StaffCreateRequest(
+                                            username = newStaffUsername.trim(), temporary_password = newStaffPassword,
+                                            first_name = newStaffFirstName.trim(), middle_name = newStaffMiddleName.trim().ifBlank { null },
+                                            last_name = newStaffLastName.trim(), role_id = selectedStaffRoleId
+                                        ))
+                                        staffSlip = "STAFF ACCOUNT SLIP\\nName: ${newStaffFirstName.trim()} ${newStaffLastName.trim()}\\nUsername: ${created.username}\\nTemporary password: ${newStaffPassword}\\nRole: ${created.role}\\n\\nChange this password immediately after first sign-in."
+                                        associationStaff = api.listStaff("Bearer $token")
+                                    }
                                     newStaffUsername = ""; newStaffPassword = ""; newStaffFirstName = ""
                                     newStaffMiddleName = ""; newStaffLastName = ""
-                                    associationStaff = api.listStaff("Bearer $token")
                                     staffStatus = "Staff account created successfully. Give the account slip privately to the staff member."
                                 } catch (_: Exception) {
                                     staffStatus = "Staff account creation failed. Check username uniqueness, role selection, required fields, staff.create permission, and connection."
