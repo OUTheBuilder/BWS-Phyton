@@ -254,6 +254,20 @@ Migration: `migrations/202611300016_phase16_payment_settings.sql`
 Adds a treasurer-controlled RPC for updating the association's GCash and/or Maya number. It checks `payment.settings.manage`, requires at least one valid number, and records the acting user in the audit log. The Android treasurer settings panel now reads and saves these values through Supabase when configured. Payment collection, proof submission, treasurer verification, and bill allocation screens are still legacy FastAPI integrations.
 
 
+
+## Phase 17: treasurer payment read models
+
+Migration: `migrations/202611300017_phase17_payment_operation_views.sql`
+
+Adds security-invoker views for outstanding bills (including allocations and penalties) and pending GCash/Maya submissions. The views restrict staff to users with the relevant payment permission and consumers to their own bills. The Android treasurer panel now loads these lists from Supabase.
+
+## Phase 18: payment verification and selected-bill allocation
+
+Migration: `migrations/202611300018_phase18_payment_review_allocation.sql`
+
+Adds a treasurer RPC that verifies a pending electronic payment and allocates it to the bill selected in the review panel, checking that the bill belongs to the same consumer and association. The Android treasurer panel now uses Supabase RPCs for cash collection and electronic-payment verification, and produces a digital receipt text with the payment ID and responsible user. A separate numbered/official receipt series and proof-image viewing are still not complete.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
