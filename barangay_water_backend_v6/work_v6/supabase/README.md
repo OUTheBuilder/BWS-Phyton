@@ -246,6 +246,14 @@ Migration: `migrations/202611300015_phase15_reader_query_views.sql`
 Adds a security-invoker view for outstanding consumers in open/reading billing periods. It only returns consumers the signed-in reader is assigned to, or all association consumers when the reader has `meter.reading.read`. The Android reading panel now queries Supabase for billing periods and outstanding consumers when the project is configured.
 
 
+
+## Phase 16: association GCash and Maya account settings
+
+Migration: `migrations/202611300016_phase16_payment_settings.sql`
+
+Adds a treasurer-controlled RPC for updating the association's GCash and/or Maya number. It checks `payment.settings.manage`, requires at least one valid number, and records the acting user in the audit log. The Android treasurer settings panel now reads and saves these values through Supabase when configured. Payment collection, proof submission, treasurer verification, and bill allocation screens are still legacy FastAPI integrations.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
