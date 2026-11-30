@@ -472,7 +472,7 @@ private fun MeterReaderLocalScreen(
                             }
                             profile = staff
                             password = ""
-                            loginMessage = if (token.must_change_password || staff.must_change_password) {
+                            loginMessage = if (staff.must_change_password) {
                                 "Signed in. Change your temporary password before using the app."
                             } else {
                                 "Signed in as ${staff.first_name} ${staff.last_name}."
