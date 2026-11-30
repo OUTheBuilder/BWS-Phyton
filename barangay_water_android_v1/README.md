@@ -26,6 +26,7 @@ The Supabase project must have the reviewed SQL migrations applied in numerical 
 - Optional meter photos are uploaded to the private Storage bucket before the reading submission.
 - Billing periods and outstanding consumer lists are queried from Supabase for the meter-reader workspace.
 - A Supabase community panel supports announcement publishing, consumer comments, staff replies, and notification inbox reads.
+- A Supabase billing administration panel supports rate-plan versioning, grace-period/penalty configuration, bill generation for a selected period, and overdue-account review.
 - The treasurer's GCash/Maya association account settings panel reads and saves through an authenticated Supabase RPC.
 - The treasurer panel loads outstanding bills and pending electronic payments from Supabase, records authorized cash collections, and verifies GCash/Maya payments against a selected bill through authenticated RPCs. It generates a digital receipt text containing the payment ID and responsible user.
 - The consumer portal loads the signed-in consumer's bills, meter readings, payment history, and association payment destinations from Supabase; it displays meter photos only when visible and submits GCash/Maya payment references with optional private proof-image uploads.
