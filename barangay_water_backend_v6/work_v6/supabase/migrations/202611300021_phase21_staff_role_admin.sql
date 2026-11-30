@@ -67,8 +67,7 @@ begin
   'Staff member deactivated for this association');
 end $$;
 
-create or replace view public.association_staff_directory
-with (security_invoker=true) as
+create or replace view public.association_staff_directory as
 select
  p.id as id,p.username,p.first_name,p.middle_name,p.last_name,p.is_active,
  p.must_change_password,r.id as role_id,r.name as role
