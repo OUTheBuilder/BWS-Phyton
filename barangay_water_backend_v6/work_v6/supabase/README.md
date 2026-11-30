@@ -129,6 +129,23 @@ Meter readers must receive `payment.cash.record` only if the association authori
 
 The payment migration is committed but has not been executed or tested against the live Supabase project. Before production, test partial payments, repeated client transaction IDs, overpayments, wrong-association bills, rejection, and verifier permissions. The app must show the association's treasurer-registered GCash/Maya destination separately; this workflow does not itself transfer money or verify a provider transaction automatically.
 
+
+## Phase 9: overdue penalties and disconnection approvals
+
+Migration: `migrations/202611300009_phase9_penalties_disconnection.sql`
+
+Adds association-permission-checked workflows for:
+- Applying one automatic penalty per overdue bill based on the association's flat or percentage rule and grace period.
+- Adding a manually described penalty with the responsible staff member recorded.
+- Requesting a consumer disconnection.
+- Separate approval/rejection by an authorized approver; the requester cannot approve their own request.
+- Recording the meter reader/staff member's physical disconnection result, date/time, and notes. Only an approved request can be executed.
+
+The disconnection request queue is readable only by active association members and platform administrators. Actual physical disconnection is never triggered automatically by the database.
+
+Grant `penalty.manage`, `disconnection.request`, `disconnection.approve`, and `disconnection.execute` only to the appropriate association roles. The Phase 9 migration is committed but has not been executed or validated against the live Supabase database.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
