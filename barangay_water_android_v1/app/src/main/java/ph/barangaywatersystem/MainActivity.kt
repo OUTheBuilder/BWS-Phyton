@@ -1724,8 +1724,11 @@ private fun MeterReaderLocalScreen(
                                                     RecordSupabaseCashPaymentRequest(associationId,bill.consumer_id,bill.bill_id,paymentAmount,
                                                         UUID.randomUUID().toString(),"Cash collected in the meter-reader/treasurer app"))
                                                 val paymentId = recorded["payment_id"]?.toString() ?: error("Server did not return a payment ID.")
+                                                val officialReceipt = api.getOfficialReceipt(SupabaseConfiguration.anonKey,"Bearer $token",
+                                                    paymentFilter="eq.$paymentId").firstOrNull()?.receipt_number ?: "Not available"
                                                 paymentReceiptText = buildString {
                                                     appendLine("BARANGAY WATER SYSTEM")
+                                                    appendLine("Official Receipt No.: $officialReceipt")
                                                     appendLine("DIGITAL CASH PAYMENT RECEIPT")
                                                     appendLine("Payment ID: $paymentId")
                                                     appendLine("Consumer: ${bill.consumer_name}")
@@ -1875,8 +1878,11 @@ private fun MeterReaderLocalScreen(
                                                         api.reviewElectronicPaymentForBill(SupabaseConfiguration.anonKey, "Bearer $token",
                                                             ReviewSupabaseElectronicPaymentForBillRequest(pending.payment_id,bill.bill_id,true,
                                                                 "Transfer checked and confirmed by treasurer."))
+                                                        val officialReceipt = api.getOfficialReceipt(SupabaseConfiguration.anonKey,"Bearer $token",
+                                                            paymentFilter="eq.${pending.payment_id}").firstOrNull()?.receipt_number ?: "Not available"
                                                         paymentReceiptText = buildString {
                                                             appendLine("BARANGAY WATER SYSTEM")
+                                                            appendLine("Official Receipt No.: $officialReceipt")
                                                             appendLine("DIGITAL PAYMENT RECEIPT")
                                                             appendLine("Payment ID: ${pending.payment_id}")
                                                             appendLine("Consumer: ${pending.consumer_name}")
