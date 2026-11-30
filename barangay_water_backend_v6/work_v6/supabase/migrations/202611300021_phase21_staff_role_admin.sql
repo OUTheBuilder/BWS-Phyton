@@ -69,7 +69,7 @@ end $$;
 
 create or replace view public.association_staff_directory as
 select
- p.id as id,p.username,p.first_name,p.middle_name,p.last_name,p.is_active,
+ m.association_id,p.id as id,p.username,p.first_name,p.middle_name,p.last_name,p.is_active,
  p.must_change_password,r.id as role_id,r.name as role
 from public.association_memberships m
 join public.user_profiles p on p.id=m.user_id
