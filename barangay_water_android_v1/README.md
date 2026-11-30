@@ -25,6 +25,7 @@ The Supabase project must have the reviewed SQL migrations applied in numerical 
 - WorkManager submits pending readings through the authenticated Supabase Edge Function.
 - Optional meter photos are uploaded to the private Storage bucket before the reading submission.
 - Billing periods and outstanding consumer lists are queried from Supabase for the meter-reader workspace.
+- A Supabase community panel supports announcement publishing, consumer comments, staff replies, and notification inbox reads.
 - Existing local reading outbox, local corrections, and sync status display remain available.
 - GitHub Actions automatically attempts a debug APK build on Android project changes.
 
@@ -32,7 +33,7 @@ The Supabase project must have the reviewed SQL migrations applied in numerical 
 
 - The rest of the Compose workspace still contains legacy FastAPI calls: consumer registration/account provisioning, consumer bills/readings/payment portal, staff and role management, treasurer payment settings and operations, penalty settings, and several other panels are not yet Supabase-connected.
 - No complete association selector is implemented for accounts belonging to multiple associations; the current Supabase login intentionally stops and asks for an administrator to resolve multi-association access.
-- Reader device approval management screen, reading assignment download/route management, correction approval UI, announcements/comments UI, notification center, billing generation/consumer billing portal, payment verification screens, overdue scheduling, disconnection screens, and Bluetooth receipt printing still need integration and testing.
+- Reader device approval management screen, reading assignment download/route management, correction approval UI, comment deletion moderation controls, billing generation/consumer billing portal, payment verification screens, overdue scheduling, disconnection screens, and Bluetooth receipt printing still need integration and testing.
 - Consumer selfie and payment-proof uploads are not yet wired to the screens.
 - Offline reading photos are sent to private Storage, but full consumer photo retrieval/display is still incomplete.
 - No live Supabase migration has been applied or validated against the project, and no real user/device workflow has been field-tested.
