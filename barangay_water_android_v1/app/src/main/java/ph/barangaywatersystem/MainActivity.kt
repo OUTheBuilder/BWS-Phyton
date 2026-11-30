@@ -979,6 +979,42 @@ private fun MeterReaderLocalScreen(
                 }
             }
         }
+        if (createdConsumerForLogin == null && consumerAccountSlip.isNotBlank()) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Consumer account slip", style = MaterialTheme.typography.titleMedium)
+                    Text(consumerAccountSlip)
+                    OutlinedButton(onClick = {
+                        if (Build.VERSION.SDK_INT >= 31 &&
+                            context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+                        ) bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                        else {
+                            pairedReceiptPrinters = BluetoothReceiptPrinter.pairedPrinters(context)
+                            bluetoothPrintStatus = if (pairedReceiptPrinters.isEmpty()) "No paired Bluetooth printer found." else "Select a printer below."
+                        }
+                    }) { Text("Find Bluetooth printer") }
+                    pairedReceiptPrinters.forEach { printer ->
+                        OutlinedButton(onClick = { selectedReceiptPrinter = printer.address }) {
+                            Text(if (selectedReceiptPrinter == printer.address) "Selected: ${printer.name}" else printer.name)
+                        }
+                    }
+                    if (selectedReceiptPrinter != null) {
+                        Button(enabled = !printingConsumerSlip, onClick = {
+                            printingConsumerSlip = true
+                            scope.launch {
+                                try {
+                                    BluetoothReceiptPrinter.printReceipt(context, selectedReceiptPrinter!!, consumerAccountSlip)
+                                    consumerLoginStatus = "Consumer account slip sent to the Bluetooth printer."
+                                } catch (e: Exception) {
+                                    consumerLoginStatus = e.message ?: "Could not print the account slip."
+                                } finally { printingConsumerSlip = false }
+                            }
+                        }) { Text(if (printingConsumerSlip) "Printing…" else "Print consumer account slip") }
+                    }
+                    TextButton(onClick = { consumerAccountSlip = "" }) { Text("Hide account slip") }
+                }
+            }
+        }
         Text("Association consumers", style = MaterialTheme.typography.titleMedium)
         Button(
             enabled = profile != null && profile?.must_change_password == false && !loadingConsumers && backendBaseUrl.isNotBlank(),
