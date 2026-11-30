@@ -2,7 +2,8 @@
 insert into public.permissions(code,description) values
  ('announcement.manage','Create and manage association announcements'),
  ('announcement.reply','Reply to consumer announcement comments'),
- ('announcement.comment.moderate','Review consumer comment deletion requests'),
+ ('announcement.comment.moderate','Request deletion of consumer comments'),
+ ('announcement.comment.delete.approve','Approve or reject consumer comment deletion requests'),
  ('notification.send','Send association notifications')
 on conflict(code) do nothing;
 
@@ -227,7 +228,7 @@ declare v_actor uuid:=auth.uid(); v_req public.announcement_comment_delete_reque
 begin
  if v_actor is null then raise exception 'Authentication required' using errcode='28000'; end if;
  select * into v_req from public.announcement_comment_delete_requests where id=p_request_id for update;
- if not found or not public.has_association_permission(v_req.association_id,'announcement.comment.moderate') then
+ if not found or not public.has_association_permission(v_req.association_id,'announcement.comment.delete.approve') then
   raise exception 'Not authorized to review this deletion request' using errcode='42501'; end if;
  if v_req.status<>'pending' then raise exception 'Deletion request is no longer pending' using errcode='22023'; end if;
  if v_req.requested_by_user_id=v_actor then raise exception 'Requester cannot approve own deletion request' using errcode='42501'; end if;
