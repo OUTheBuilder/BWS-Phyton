@@ -70,6 +70,10 @@ From the Supabase CLI in this folder's project root, configure the project link 
 These Phase 4 files are committed to GitHub but have not been executed or deployed to the live Supabase project. Test with two separate association users before real account provisioning.
 
 
+### Phase 4 security correction
+
+The Phase 4 migration was re-reviewed and repaired. The earlier committed version contained malformed SQL and overly broad file access rules. The current version uses strict UUID folder validation and separates read access by file category: selfies are limited to authorized consumer-record staff or the linked consumer; meter photos are limited to authorized reading staff or the linked consumer when photo visibility is enabled; payment proofs are limited to authorized payment staff or the linked consumer. Upload/update/delete rules require the corresponding association permission. Use the latest migration file from GitHub, not an earlier downloaded copy. This repair is committed but remains unexecuted and requires review in Supabase SQL Editor before deployment.
+
 ## Phase 5: offline meter-reading synchronization
 
 Migration: `migrations/202611300005_phase5_reading_sync.sql`
