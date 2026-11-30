@@ -15,6 +15,7 @@ data class SupabaseReadingSubmission(
     val device_captured_at: String,
     val previous_reading: String,
     val current_reading: String,
+    val initial_current_reading: String? = null,
     val local_edit_history: List<Map<String, Any?>> = emptyList(),
     val photo_storage_path: String? = null,
     val comment: String? = null
