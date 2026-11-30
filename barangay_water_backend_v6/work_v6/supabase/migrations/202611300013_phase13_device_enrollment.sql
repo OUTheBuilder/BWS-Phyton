@@ -7,7 +7,7 @@ on conflict(code) do nothing;
 create or replace function public.request_reading_device_enrollment(
  p_association_id uuid,p_device_key text,p_device_name text
 ) returns uuid language plpgsql security definer set search_path=public,auth as $$
-declare v_actor uuid:=auth.uid(); v_id uuid;
+declare v_actor uuid:=auth.uid(); v_id uuid; v_owner uuid; v_status text;
 begin
  if v_actor is null then raise exception 'Authentication required' using errcode='28000'; end if;
  if not public.has_association_permission(p_association_id,'reading.device.enroll') or
@@ -16,16 +16,25 @@ begin
  if length(trim(coalesce(p_device_key,''))) not between 16 and 128 or
     length(trim(coalesce(p_device_name,''))) not between 1 and 120 then
   raise exception 'Device key or name is invalid' using errcode='22023'; end if;
- if exists(select 1 from public.reading_devices where association_id=p_association_id
-    and device_key=trim(p_device_key) and user_id<>v_actor) then
-  raise exception 'Device key is already registered to another user' using errcode='23505'; end if;
- insert into public.reading_devices(association_id,user_id,device_key,device_name,status)
- values(p_association_id,v_actor,trim(p_device_key),trim(p_device_name),'pending')
- on conflict(association_id,device_key) do update set
-   device_name=excluded.device_name,status='pending',authorized_at=null,authorized_by_user_id=null
- where reading_devices.user_id=excluded.user_id
- returning id into v_id;
- if v_id is null then raise exception 'Device enrollment could not be created' using errcode='23505'; end if;
+
+ select id,user_id,status into v_id,v_owner,v_status
+ from public.reading_devices
+ where association_id=p_association_id and device_key=trim(p_device_key)
+ for update;
+ if found then
+  if v_owner<>v_actor then
+   raise exception 'Device key is already registered to another user' using errcode='23505';
+  end if;
+  -- Repeated taps must never revoke an already approved device.
+  if v_status in ('authorized','pending') then return v_id; end if;
+  update public.reading_devices set device_name=trim(p_device_name),status='pending',
+   authorized_at=null,authorized_by_user_id=null where id=v_id;
+ else
+  insert into public.reading_devices(association_id,user_id,device_key,device_name,status)
+  values(p_association_id,v_actor,trim(p_device_key),trim(p_device_name),'pending')
+  returning id into v_id;
+ end if;
+
  insert into public.user_notifications(association_id,recipient_user_id,title,body,notification_type,
   related_entity_type,related_entity_id,created_by_user_id)
  select p_association_id,m.user_id,'Meter-reader device approval needed',
