@@ -1,26 +1,44 @@
-# Barangay Water System Android – development starter
+# Barangay Water System Android – development build
 
-This is a development scaffold, **not a finished app or field-ready system**. The current APK opens the staff workspace / meter-reader local screen. It does not yet provide the complete role-based app agreed for barangay use.
+This is still a development scaffold, **not a finished or field-ready barangay system**. The app has a local meter-reading workspace and a partial Supabase integration. It is not yet a complete Consumer, Treasurer, Association Admin, and Meter Reader application.
 
-## Open
-1. Install Android Studio with Android SDK 35.
-2. Open this folder as a project and allow Gradle sync.
-3. Run on an Android device or emulator.
+## Configure Supabase for a local build
 
-## Included foundations
+Create or edit the user's local Gradle properties file (do not commit it) and add:
+
+```properties
+BWS_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co/
+BWS_SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
+```
+
+Use the project's public anon/publishable key only. Never place the database password, service-role key, or any other server secret in the APK or GitHub repository. The URL must end with a slash.
+
+The Supabase project must have the reviewed SQL migrations applied in numerical order, the Edge Function `sync-meter-readings` deployed, and the Auth users, profiles, association memberships, roles, and permissions provisioned before real sign-in can work.
+
+## Implemented Android foundations
+
 - Kotlin, Jetpack Compose, Room, Retrofit, and WorkManager.
-- Local meter-reading outbox and sync request/result models.
-- Backend v0.6 login/profile/device-enrollment API contracts.
-- HTTPS-only Retrofit client and Android Keystore AES-GCM token storage.
-- WorkManager sync worker that submits pending rows and retains server conflict/rejection states.
-- Reading list with local sync status.
-- Backend URL entry saved on-device from the staff sign-in screen. Leave it blank to use local sample mode; enter the hosted HTTPS API base URL, including the trailing slash, when a backend is deployed.
+- Supabase email/password sign-in, active profile and association lookup, refresh-token session restore, and initial password update.
+- Access and refresh tokens encrypted using Android Keystore AES-GCM.
+- Reader-device enrollment request through an authenticated Supabase RPC.
+- Room outbox version 5 stores association and approved-device IDs for each reading.
+- WorkManager submits pending readings through the authenticated Supabase Edge Function.
+- Optional meter photos are uploaded to the private Storage bucket before the reading submission.
+- Billing periods and outstanding consumer lists are queried from Supabase for the meter-reader workspace.
+- Existing local reading outbox, local corrections, and sync status display remain available.
+- GitHub Actions automatically attempts a debug APK build on Android project changes.
 
-## Not yet complete or verified
-- The backend is not deployed and no production API URL is configured.
-- The current app is not a complete set of Consumer, Treasurer, Association Admin, and Meter Reader panels. The current main screen is the staff/meter-reader workspace.
-- Role-based navigation and complete workflows, reader assignment download, device approval management, conflict resolution and correction history, photo capture/upload, consumer/admin/treasurer screens, notifications, Bluetooth printing, and Android automated tests remain incomplete.
-- The sync worker has not been tested against a deployed backend.
-- Password-change-required accounts do not yet have a server-enforced password-change flow.
+## Still incomplete
 
-**Do not use this development build for real consumer records, meter readings, or payments.** A successful APK build only confirms that the Android project compiles; it does not confirm production readiness or a working live backend.
+- The rest of the Compose workspace still contains legacy FastAPI calls: consumer registration/account provisioning, consumer bills/readings/payment portal, staff and role management, treasurer payment settings and operations, penalty settings, and several other panels are not yet Supabase-connected.
+- No complete association selector is implemented for accounts belonging to multiple associations; the current Supabase login intentionally stops and asks for an administrator to resolve multi-association access.
+- Reader device approval management screen, reading assignment download/route management, correction approval UI, announcements/comments UI, notification center, billing generation/consumer billing portal, payment verification screens, overdue scheduling, disconnection screens, and Bluetooth receipt printing still need integration and testing.
+- Consumer selfie and payment-proof uploads are not yet wired to the screens.
+- Offline reading photos are sent to private Storage, but full consumer photo retrieval/display is still incomplete.
+- No live Supabase migration has been applied or validated against the project, and no real user/device workflow has been field-tested.
+
+## Build and testing
+
+The GitHub Actions workflow is `.github/workflows/android-build.yml`. A successful workflow creates a debug APK artifact; it does not mean the app is production-ready or that it can connect to a configured Supabase project. Check the workflow run and artifact before installing.
+
+**Do not use this development build for real consumer records, meter readings, or payments until the remaining screens, backend policies, migrations, and end-to-end tests are completed.**
