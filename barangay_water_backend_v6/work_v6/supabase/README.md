@@ -43,6 +43,14 @@ The Phase 2 policies currently grant tenant-scoped reads only. Writes are intent
 
 Apply only after Phase 1 has been successfully applied. Use Supabase SQL Editor, review the complete migration, execute it, then verify each new table has RLS enabled. These SQL files are committed to GitHub but have not been run against the live Supabase database.
 
+## Phase 3: billing, payments and audit
+
+Migration: `migrations/202611300003_phase3_billing_payments.sql`
+
+This adds association-specific rate plans, bills and bill items, GCash/Maya settings, billing penalty settings, cash/GCash/Maya payment records, partial-payment allocations, automatic/manual penalties, and audit logs. It uses association-aware foreign keys so a bill or payment cannot be linked across tenants. Payment and billing writes remain disabled for authenticated clients until the server-side workflows enforce staff permissions, electronic-payment verification, cash collection rules, and correct allocation balances.
+
+Apply after Phase 2 and verify the new tables have RLS enabled. The SQL has been committed to GitHub but has not been executed against the live Supabase project.
+
 ## Next phases
 
-Phase 3 will migrate rates, bills, bill items, payment settings, payments, allocations, penalties, and audit logging. Later phases will cover private storage buckets, Edge Functions, and Android authentication/sync integration.
+Next: private Storage buckets and access rules for consumer selfies, meter photos, and payment proofs; then Edge Functions/RPC workflows for provisioning, reading sync, billing, payment verification, and audit-safe updates; finally Android integration and cross-association security tests.
