@@ -490,7 +490,7 @@ private fun MeterReaderLocalScreen(
                     loginMessage = "Signing in…"
                     scope.launch {
                         try {
-                            val staff = if (SupabaseConfiguration.isConfigured()) {
+                            val staff: StaffProfile = if (SupabaseConfiguration.isConfigured()) {
                                 val repository = SupabaseSessionRepository(sessions)
                                 val result = repository.signIn(username.trim(), password)
                                 availableAssociations = result.associations
