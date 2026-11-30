@@ -37,7 +37,7 @@ The Supabase project must have the reviewed SQL migrations applied in numerical 
 ## Still incomplete
 
 - The rest of the Compose workspace still contains legacy FastAPI calls: staff and role management, penalty settings, and several other panels are not yet Supabase-connected.
-- No complete association selector is implemented for accounts belonging to multiple associations; the current Supabase login intentionally stops and asks for an administrator to resolve multi-association access. The first Association Admin still needs to be bootstrapped and assigned the seeded Association Admin role.
+- A selector is now available when a user belongs to multiple active associations. The first Association Admin still needs to be bootstrapped and assigned the seeded Association Admin role; platform-admin association selection is not yet implemented.
 - Reader device approval management screen, reading assignment download/route management, correction approval UI, comment deletion moderation controls, billing generation, payment proof viewing for treasurers, official receipt numbering, overdue scheduling, disconnection screens, and Bluetooth receipt printing still need integration and testing.
 - Consumer selfie and payment-proof uploads are not yet wired to the screens.
 - Offline reading photos are sent to private Storage, but full consumer photo retrieval/display is still incomplete.
