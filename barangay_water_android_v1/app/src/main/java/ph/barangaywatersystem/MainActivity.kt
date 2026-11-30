@@ -77,6 +77,8 @@ import ph.barangaywatersystem.network.ReviewSupabaseElectronicPaymentForBillRequ
 import ph.barangaywatersystem.network.SaveSupabasePaymentSettingsRequest
 import ph.barangaywatersystem.network.SupabasePaymentOperationsApi
 import ph.barangaywatersystem.network.SupabaseConsumerPortalApi
+import ph.barangaywatersystem.network.SupabaseConsumerProvisioningApi
+import ph.barangaywatersystem.network.ProvisionSupabaseConsumerRequest
 import ph.barangaywatersystem.network.SupabaseConsumerOnlinePaymentRequest
 import ph.barangaywatersystem.network.SupabaseStorageApi
 import ph.barangaywatersystem.sync.SyncWorker
@@ -840,27 +842,54 @@ private fun MeterReaderLocalScreen(
                         scope.launch {
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
-                                val api = ApiClient.create(backendBaseUrl).create(ConsumerApi::class.java)
-                                val created = api.createConsumer("Bearer $token", ConsumerCreateRequest(
-                                    account_number = newAccountNumber.trim(),
-                                    first_name = newFirstName.trim(),
-                                    middle_name = newMiddleName.trim().ifBlank { null },
-                                    last_name = newLastName.trim(),
-                                    address = newAddress.trim(),
-                                    sitio_purok = newSitioPurok.trim().ifBlank { null },
-                                    contact_number = newContactNumber.trim().ifBlank { null },
-                                    show_meter_photo = newShowMeterPhoto,
-                                    selfie_image_base64 = newSelfieBase64,
-                                    selfie_content_type = newSelfieContentType
-                                ))
-                                consumers = api.listConsumers("Bearer $token", limit = 100).items
-                                createdConsumerForLogin = created
-                                consumerLoginUsername = created.account_number
-                                consumerLoginStatus = "Consumer record created. You can now issue an individual consumer login."
-                                consumerAccountSlip = ""
+                                if (SupabaseConfiguration.isConfigured()) {
+                                    val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                    val consumerId = UUID.randomUUID().toString()
+                                    val selfieType = newSelfieContentType ?: "image/jpeg"
+                                    val selfieBytes = Base64.decode(newSelfieBase64 ?: error("Consumer selfie is required."), Base64.DEFAULT)
+                                    require(selfieBytes.isNotEmpty() && selfieBytes.size <= 5 * 1024 * 1024) { "Selfie must be smaller than 5 MB." }
+                                    val selfieExtension = when(selfieType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+                                    val selfiePath = "$associationId/$consumerId/selfie.$selfieExtension"
+                                    ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseStorageApi::class.java)
+                                        .uploadPrivateObject(SupabaseConfiguration.anonKey,"Bearer $token",selfieType,
+                                            "consumer-selfies",selfiePath,selfieBytes.toRequestBody(selfieType.toMediaType()))
+                                    val created = ApiClient.create(SupabaseConfiguration.projectUrl)
+                                        .create(SupabaseConsumerProvisioningApi::class.java)
+                                        .provisionConsumer(SupabaseConfiguration.anonKey,"Bearer $token",
+                                            ProvisionSupabaseConsumerRequest(
+                                                association_id=associationId,consumer_id=consumerId,
+                                                account_number=newAccountNumber.trim(),first_name=newFirstName.trim(),
+                                                middle_name=newMiddleName.trim().ifBlank { null },last_name=newLastName.trim(),
+                                                address=newAddress.trim(),sitio_purok=newSitioPurok.trim().ifBlank { null },
+                                                contact_number=newContactNumber.trim().ifBlank { null },
+                                                show_meter_photo=newShowMeterPhoto,selfie_storage_path=selfiePath
+                                            ))
+                                    createdConsumerForLogin = null
+                                    consumerLoginUsername = created.login_email
+                                    consumerLoginStatus = "Consumer record and login created. Print the account slip now."
+                                    consumerAccountSlip = "BARANGAY WATER SYSTEM\\nCONSUMER ACCOUNT SLIP\\nAssociation ID: $associationId\\nAccount number: ${created.account_number}\\nUsername / login email: ${created.login_email}\\nTemporary password: ${created.temporary_password}\\n\\nChange this password after your first login. Keep this slip private."
+                                    createConsumerStatus = "Created consumer ${created.account_number} and generated an initial login."
+                                } else {
+                                    val api = ApiClient.create(backendBaseUrl).create(ConsumerApi::class.java)
+                                    val created = api.createConsumer("Bearer $token", ConsumerCreateRequest(
+                                        account_number = newAccountNumber.trim(), first_name = newFirstName.trim(),
+                                        middle_name = newMiddleName.trim().ifBlank { null }, last_name = newLastName.trim(),
+                                        address = newAddress.trim(), sitio_purok = newSitioPurok.trim().ifBlank { null },
+                                        contact_number = newContactNumber.trim().ifBlank { null },
+                                        show_meter_photo = newShowMeterPhoto, selfie_image_base64 = newSelfieBase64,
+                                        selfie_content_type = newSelfieContentType
+                                    ))
+                                    consumers = api.listConsumers("Bearer $token", limit = 100).items
+                                    createdConsumerForLogin = created
+                                    consumerLoginUsername = created.account_number
+                                    consumerLoginStatus = "Consumer record created. You can now issue an individual consumer login."
+                                    consumerAccountSlip = ""
+                                    createConsumerStatus = "Created ${created.account_number} successfully in this association."
+                                }
                                 newAccountNumber = ""; newFirstName = ""; newMiddleName = ""
-                                newLastName = ""; newAddress = ""; newSitioPurok = ""; newContactNumber = ""; newShowMeterPhoto = false; newSelfieBase64 = null; newSelfieContentType = null; newSelfieStatus = "A consumer selfie is required before issuing login credentials."
-                                createConsumerStatus = "Created ${created.account_number} successfully in this association."
+                                newLastName = ""; newAddress = ""; newSitioPurok = ""; newContactNumber = ""
+                                newShowMeterPhoto = false; newSelfieBase64 = null; newSelfieContentType = null
+                                newSelfieStatus = "A consumer selfie is required before issuing login credentials."
                             } catch (e: Exception) {
                                 createConsumerStatus = "Could not create account. Check required fields, duplicate account number, backend connection, and consumer.manage permission."
                             } finally { creatingConsumer = false }
