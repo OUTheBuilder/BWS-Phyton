@@ -243,7 +243,7 @@ Important integration boundary: the large existing Compose workspace still conta
 
 Migration: `migrations/202611300015_phase15_reader_query_views.sql`
 
-Adds a security-invoker view for outstanding consumers in open/reading billing periods. It only returns consumers the signed-in reader is assigned to, or all association consumers when the reader has `meter.reading.read`. The Android reading panel now queries Supabase for billing periods and outstanding consumers when the project is configured.
+Adds a security-invoker view for outstanding consumers in open/reading billing periods. It only returns consumers the signed-in reader is assigned to, or all association consumers when the reader has `meter.reading.read`. The Android reading panel now queries Supabase for billing periods and outstanding consumers when the project is configured. Outstanding consumers include the signed-in reader's assigned route order when available, with unassigned permitted accounts sorted after assigned route stops.
 
 
 
