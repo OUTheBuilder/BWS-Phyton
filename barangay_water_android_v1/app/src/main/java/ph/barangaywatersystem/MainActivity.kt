@@ -640,6 +640,12 @@ private fun MeterReaderLocalScreen(
                     accessToken = sessions.accessToken().orEmpty()
                 )
             }
+            if (profile!!.account_type != "consumer") {
+                SupabaseDisconnectionPanel(
+                    associationId = sessions.associationId()!!,
+                    accessToken = sessions.accessToken().orEmpty()
+                )
+            }
         }
 
         if (profile?.account_type == "consumer") {
