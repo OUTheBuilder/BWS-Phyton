@@ -7,6 +7,11 @@ import ph.barangaywatersystem.data.SessionStore
  * It deliberately refuses ambiguous multi-association sessions until an
  * explicit association selector is implemented in the app UI.
  */
+data class SupabaseLoginResult(
+    val profile: StaffProfile,
+    val associations: List<SupabaseAssociationChoice>
+)
+
 class SupabaseSessionRepository(
     private val sessions: SessionStore
 ) {
@@ -17,7 +22,7 @@ class SupabaseSessionRepository(
         return ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseAuthApi::class.java)
     }
 
-    suspend fun signIn(email: String, password: String): StaffProfile {
+    suspend fun signIn(email: String, password: String): SupabaseLoginResult {
         require(email.isNotBlank() && password.isNotEmpty()) { "Enter your email and password." }
         val client = api()
         val auth = client.signIn(
@@ -37,16 +42,17 @@ class SupabaseSessionRepository(
         if (row.account_type != "platform_admin" && memberships.isEmpty()) {
             error("Your account has no active association membership.")
         }
-        if (memberships.size > 1) {
-            error("This account belongs to more than one association. Association selection must be completed before continuing.")
-        }
+        val associations = if (memberships.isEmpty()) emptyList() else client.getAssociationChoices(
+            SupabaseConfiguration.anonKey, bearer,
+            idFilter = "in.(" + memberships.joinToString(",") { it.association_id } + ")"
+        )
         val associationId = memberships.singleOrNull()?.association_id
         sessions.saveSupabaseSession(
             auth.access_token, auth.refresh_token, user.id,
             user.email ?: row.username ?: user.id,
             associationId
         )
-        return row.toStaffProfile(associationId)
+        return SupabaseLoginResult(row.toStaffProfile(associationId), associations)
     }
 
     suspend fun restoreSession(): StaffProfile? {
@@ -79,11 +85,13 @@ class SupabaseSessionRepository(
         val memberships = client.getActiveMemberships(
             SupabaseConfiguration.anonKey, "Bearer $access", userIdFilter = "eq.${user.id}"
         )
-        if (row.account_type != "platform_admin" && memberships.size != 1) {
+        if (row.account_type != "platform_admin" && memberships.isEmpty()) {
             sessions.clear()
             return null
         }
+        val previousSelection = sessions.associationId()
         val associationId = memberships.singleOrNull()?.association_id
+            ?: previousSelection?.takeIf { selected -> memberships.any { it.association_id == selected } }
         if (auth != null) {
             sessions.saveSupabaseSession(
                 auth.access_token, auth.refresh_token, user.id,
@@ -128,6 +136,35 @@ class SupabaseSessionRepository(
             auth.access_token, auth.refresh_token, user.id, email, associationId
         )
         return row.toStaffProfile(associationId)
+    }
+
+    suspend fun loadAssociationChoices(): List<SupabaseAssociationChoice> {
+        val userId = sessions.userId() ?: return emptyList()
+        val token = sessions.accessToken() ?: return emptyList()
+        val client = api()
+        val memberships = client.getActiveMemberships(
+            SupabaseConfiguration.anonKey, "Bearer $token", userIdFilter = "eq.$userId"
+        )
+        if (memberships.isEmpty()) return emptyList()
+        return client.getAssociationChoices(
+            SupabaseConfiguration.anonKey, "Bearer $token",
+            idFilter = "in.(" + memberships.joinToString(",") { it.association_id } + ")"
+        )
+    }
+
+    suspend fun selectAssociation(associationId: String) {
+        val userId = sessions.userId() ?: error("Sign in again.")
+        val token = sessions.accessToken() ?: error("Sign in again.")
+        val client = api()
+        val memberships = client.getActiveMemberships(
+            SupabaseConfiguration.anonKey, "Bearer $token", userIdFilter = "eq.$userId"
+        )
+        if (memberships.none { it.association_id == associationId }) {
+            error("This account is not an active member of the selected association.")
+        }
+        val email = sessions.username() ?: error("Sign in again.")
+        val refresh = sessions.refreshToken() ?: error("Session refresh token missing. Sign in again.")
+        sessions.saveSupabaseSession(token, refresh, userId, email, associationId)
     }
 
     suspend fun requestDeviceEnrollment(): String {
