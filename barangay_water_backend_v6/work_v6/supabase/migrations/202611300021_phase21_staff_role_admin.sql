@@ -5,6 +5,27 @@ insert into public.permissions(code,description) values
  ('staff.manage','Deactivate staff membership in an association')
 on conflict(code) do nothing;
 
+-- Ensure each association has a standard admin role with the management permissions.
+insert into public.roles(scope,barangay_id,association_id,name)
+select 'association',a.barangay_id,a.id,'Association Admin'
+from public.associations a
+on conflict do nothing;
+
+insert into public.role_permissions(role_id,permission_id)
+select r.id,p.id
+from public.roles r
+join public.permissions p on p.code=any(array[
+ 'roles.manage','roles.permissions.manage','staff.account.create','staff.manage',
+ 'consumer.manage','consumer.read','consumer.selfie.upload',
+ 'reading.schedule.manage','reading.assignment.manage','reading.request','reading.device.approve',
+ 'announcement.manage','announcement.reply','announcement.comment.moderate','announcement.comment.delete.approve',
+ 'billing.manage','payment.read','payment.cash.record','payment.verify','payment.settings.manage',
+ 'penalty.manage','disconnection.request','disconnection.approve','disconnection.execute',
+ 'meter.reading.correct.approve','audit.read'
+])
+where r.scope='association' and r.name='Association Admin'
+on conflict do nothing;
+
 create or replace function public.create_association_role(
  p_association_id uuid,p_role_name text
 ) returns uuid language plpgsql security definer set search_path=public,auth as $$
