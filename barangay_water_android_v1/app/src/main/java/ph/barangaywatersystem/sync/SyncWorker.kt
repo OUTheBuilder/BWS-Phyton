@@ -71,6 +71,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                         device_captured_at = row.deviceCapturedAt,
                         previous_reading = row.previousReading,
                         current_reading = row.currentReading,
+                        initial_current_reading = row.initialCurrentReading,
                         local_edit_history = parseLocalEdits(row.localEditsJson),
                         photo_storage_path = photoPath,
                         comment = row.comment
