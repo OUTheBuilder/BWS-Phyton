@@ -309,7 +309,7 @@ Before using the panel, the first Association Admin must be securely provisioned
 
 Template: `FIRST_ADMIN_BOOTSTRAP_TEMPLATE.sql`
 
-After migrations 001–022 have succeeded:
+After all committed migrations (001–026 and 028–030) have succeeded in numerical order:
 1. Create and confirm the first project Auth user in Supabase Dashboard → Authentication → Users.
 2. Copy the template into SQL Editor and replace every `REPLACE_WITH_...` value with the real barangay, municipality, province, association name, Auth email, and admin first/last name.
 3. Run it once for the first association. Repeat with the same Auth email and another association name if the same admin is responsible for more than one association.
