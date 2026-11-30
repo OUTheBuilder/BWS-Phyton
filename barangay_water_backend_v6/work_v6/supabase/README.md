@@ -318,6 +318,23 @@ After migrations 001–022 have succeeded:
 This bootstrap must be run by the Supabase project owner in SQL Editor. Do not expose a public function that lets an arbitrary first user claim Association Admin. Review the generated association IDs and assigned role in Table Editor after execution.
 
 
+
+## Phase 23: daily scheduled overdue processing
+
+Migration: `migrations/202611300023_phase23_cron_overdue_schedule.sql`
+
+Installs the Supabase PostgreSQL `pg_cron` extension and schedules one daily database-owner job. The job loops through active associations and calls the permission-guarded overdue penalty processor. The schedule is at 01:15 UTC (09:15 Philippines time). The overdue views calculate current overdue status from due dates and configured grace periods.
+
+This is only active after the migration has been successfully executed in the Supabase project. Confirm the extension is available, then verify the named job in the Supabase Cron dashboard and inspect its run history. Penalties are currently one automatic penalty per bill, not a recurring daily charge.
+
+## Phase 24: billing configuration and Android administration panel
+
+Migration: `migrations/202611300024_phase24_billing_configuration.sql`
+
+Adds permission-checked RPCs to create a new versioned association rate plan and save grace-period/penalty settings. The Android staff workspace now includes a billing administration panel to view periods and rate plans, save new rate versions, configure overdue rules, generate bills for a selected period, and inspect overdue accounts.
+
+Grant `billing.rate.manage` and `billing.settings.manage` only to authorized association staff. Bill generation still requires all active consumers to have synced readings and no pending corrections. The UI and SQL are committed but not yet run against the live Supabase database.
+
 ## Remaining work
 
 The Supabase connection is still a partial integration, not a production deployment. The next tasks are:
@@ -326,8 +343,8 @@ The Supabase connection is still a partial integration, not a production deploym
 2. Complete the meter-reader workflow: download assignments/routes, show device approval status, implement offline reading corrections and approval UI, and test duplicate submissions across multiple devices.
 3. Complete billing: configure rate plans, generate bills automatically after the final reading, deliver consumer notifications, and provide bill printing.
 4. Complete payment operations: proof-image viewing for treasurers, receipt numbering and official receipt output, Bluetooth printer testing, and full reconciliation/partial-payment tests.
-5. Add scheduled overdue flags and automatic penalty processing; add the approved disconnection queue and physical execution screens.
+5. Add the approved disconnection queue and physical execution screens; verify daily overdue cron execution after Phase 23 is applied.
 6. Complete staff and consumer account recovery, association settings, announcements deletion moderation, notifications/push delivery, and audit-history screens.
 7. Execute all reviewed migrations in Supabase, deploy the Edge Functions, and run cross-association RLS/security tests with separate test users before real data is entered.
 
-**Deployment status:** migrations 001–022 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
+**Deployment status:** migrations 001–024 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
