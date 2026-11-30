@@ -322,7 +322,7 @@ This bootstrap must be run by the Supabase project owner in SQL Editor. Do not e
 
 The Supabase connection is still a partial integration, not a production deployment. The next tasks are:
 
-1. Bootstrap the first barangay, associations, and Association Admin account safely; add an association selector for users who belong to multiple associations.
+1. Bootstrap the first barangay, associations, and Association Admin account safely; the Android selector for staff/consumer users with multiple active association memberships is implemented, but platform-admin association selection remains.
 2. Complete the meter-reader workflow: download assignments/routes, show device approval status, implement offline reading corrections and approval UI, and test duplicate submissions across multiple devices.
 3. Complete billing: configure rate plans, generate bills automatically after the final reading, deliver consumer notifications, and provide bill printing.
 4. Complete payment operations: proof-image viewing for treasurers, receipt numbering and official receipt output, Bluetooth printer testing, and full reconciliation/partial-payment tests.
