@@ -56,7 +56,7 @@ fun SupabaseReadingSchedulePanel(associationId:String,accessToken:String) {
         if(mode=="monthly") OutlinedTextField(day,{day=it},label={Text("Day of month (1–31)")},modifier=Modifier.fillMaxWidth())
         else OutlinedTextField(interval,{interval=it},label={Text("Interval days (1–366)")},modifier=Modifier.fillMaxWidth())
         Button(enabled=!busy && name.isNotBlank() && startsOn.matches(Regex("\\d{4}-\\d{2}-\\d{2}")) &&
-            (if(mode=="monthly") day.toIntOrNull() in 1..31 else interval.toIntOrNull() in 1..366),
+            (if(mode=="monthly") day.toIntOrNull()?.let { it in 1..31 } == true else interval.toIntOrNull()?.let { it in 1..366 } == true),
             onClick={
                 scope.launch {
                     busy=true
