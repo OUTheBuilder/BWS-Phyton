@@ -64,15 +64,36 @@ using (
   bucket_id in ('consumer-selfies','meter-reading-photos','payment-proofs')
   and case
     when (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-    then public.has_platform_role() or public.is_association_member(((storage.foldername(name))[1])::uuid)
+    then public.has_platform_role() or
+      (bucket_id = 'consumer-selfies' and public.has_association_permission(((storage.foldername(name))[1])::uuid,'consumer.selfie.upload')) or
+      (bucket_id = 'meter-reading-photos' and public.has_association_permission(((storage.foldername(name))[1])::uuid,'meter.photo.upload')) or
+      (bucket_id = 'payment-proofs' and public.has_association_permission(((storage.foldername(name))[1])::uuid,'payment.electronic.submit'))
     else false
   end
 )
 with check (
   bucket_id in ('consumer-selfies','meter-reading-photos','payment-proofs')
   and case
+    when (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+
+create policy "authorized staff delete BWS private files"
+on storage.objects for delete to authenticated
+using (
+  bucket_id in ('consumer-selfies','meter-reading-photos','payment-proofs')
+  and case
     when (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
-    then public.has_platform_role() or public.is_association_member(((storage.foldername(name))[1])::uuid)
+    then public.has_platform_role() or
+      (bucket_id = 'consumer-selfies' and public.has_association_permission(((storage.foldername(name))[1])::uuid,'consumer.selfie.upload')) or
+      (bucket_id = 'meter-reading-photos' and public.has_association_permission(((storage.foldername(name))[1])::uuid,'meter.photo.upload')) or
+      (bucket_id = 'payment-proofs' and public.has_association_permission(((storage.foldername(name))[1])::uuid,'payment.electronic.submit'))
+    else false
+  end
+);
+
+    then public.has_platform_role() or
+      (bucket_id = 'consumer-selfies' and public.has_association_permission(((storage.foldername(name))[1])::uuid,'consumer.selfie.upload')) or
+      (bucket_id = 'meter-reading-photos' and public.has_association_permission(((storage.foldername(name))[1])::uuid,'meter.photo.upload')) or
+      (bucket_id = 'payment-proofs' and public.has_association_permission(((storage.foldername(name))[1])::uuid,'payment.electronic.submit'))
     else false
   end
 );
