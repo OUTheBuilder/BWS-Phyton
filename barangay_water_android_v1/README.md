@@ -28,6 +28,7 @@ The Supabase project must have the reviewed SQL migrations applied in numerical 
 - Association staff can configure a monthly or interval-based meter-reading schedule and assign active consumers to individual meter readers in a custom order.
 - A Supabase community panel supports announcement publishing, consumer comments, staff replies, notification inbox reads, moderator deletion requests, and Association Admin approval/rejection of comment deletion.
 - A Supabase billing administration panel supports rate-plan versioning, grace-period/penalty configuration, bill generation for a selected period, and overdue-account review.
+- A staff payment panel supports association GCash/Maya settings, cash payment recording, and pending electronic-payment verification/rejection.
 - Association Admins can review pending meter-reader device enrollments and approve or revoke devices through a permission-checked Supabase queue.
 - Authorized staff can approve/reject consumer disconnection requests, and authorized meter readers can record the physical field result for approved requests.
 - Authorized association reviewers can inspect and approve/reject pending meter-reading corrections with the original and proposed values, reader, edit count, and reason.
@@ -43,7 +44,7 @@ The Supabase project must have the reviewed SQL migrations applied in numerical 
 
 - Some legacy Compose screens still call the old FastAPI API. The main Supabase reader, community, billing administration, treasurer payment, consumer portal, consumer provisioning, and staff-management paths have been connected, but they still need integrated live-project testing.
 - A selector is now available when a user belongs to multiple active associations. The first Association Admin still needs to be bootstrapped and assigned the seeded Association Admin role; platform-admin association selection is not yet implemented.
-- Reader device approval management screen, reading assignment download/route management, correction approval UI, comment deletion moderation controls, payment proof viewing for treasurers, official receipt numbering, approved disconnection queue and physical execution screens, and Bluetooth receipt printing still need integration and testing. The daily overdue cron schedule is committed but will not run until its migration is applied and verified in Supabase.
+- Reader device approval management screen, reading assignment download/route management, correction approval UI, comment deletion moderation controls, secure payment-proof image viewing, official receipt numbering, approved disconnection queue and physical execution screens, and Bluetooth receipt printing still need integration and testing. Payment review and cash collection UI are connected but need live end-to-end verification. The daily overdue cron schedule is committed but will not run until its migration is applied and verified in Supabase.
 - No live Supabase migration has been applied or validated against the project, and no real user/device workflow has been field-tested.
 
 ## Build and testing
