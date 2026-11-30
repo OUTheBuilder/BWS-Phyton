@@ -658,6 +658,12 @@ private fun MeterReaderLocalScreen(
                     accessToken = sessions.accessToken().orEmpty()
                 )
             }
+            if (profile!!.account_type != "consumer") {
+                SupabaseRouteAssignmentPanel(
+                    associationId = sessions.associationId()!!,
+                    accessToken = sessions.accessToken().orEmpty()
+                )
+            }
         }
 
         if (profile?.account_type == "consumer") {
