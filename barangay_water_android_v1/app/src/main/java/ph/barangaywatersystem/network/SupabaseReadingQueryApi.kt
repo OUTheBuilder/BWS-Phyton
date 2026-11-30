@@ -18,9 +18,9 @@ interface SupabaseReadingQueryApi {
     suspend fun listOutstanding(
         @Header("apikey") anonKey: String,
         @Header("Authorization") bearerToken: String,
-        @Query("select") select: String = "consumer_id,account_number,first_name,last_name,address,sitio_purok",
+        @Query("select") select: String = "consumer_id,account_number,first_name,last_name,address,sitio_purok,route_order",
         @Query("association_id") associationFilter: String,
         @Query("billing_period_id") periodFilter: String,
-        @Query("order") order: String = "account_number.asc"
+        @Query("order") order: String = "route_order.asc.nullslast,account_number.asc"
     ): List<OutstandingReadingConsumer>
 }
