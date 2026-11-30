@@ -106,6 +106,29 @@ The RPCs preserve the correction history in `reading_corrections` and add actor-
 
 Before testing, grant `meter.reading.correct` to meter-reader roles and `meter.reading.correct.approve` only to Association Admins or explicitly authorized approvers. The Phase 6 SQL is committed but has not been executed or validated against the live Supabase database.
 
+
+## Phase 7: bill generation
+
+Migration: `migrations/202611300007_phase7_bill_generation.sql`
+
+The `generate_bills_for_period` RPC checks the caller's `billing.manage` permission, confirms the billing period belongs to the association, requires an active rate plan, and verifies that every active consumer has a synchronized reading with no pending correction. It then creates bills and itemized water/maintenance charges using a rate snapshot. The unique association/consumer/period key makes repeated runs safe: existing bills are not overwritten or duplicated.
+
+Grant `billing.manage` only to authorized association staff. The RPC is committed but not yet run against the live database. Confirm the rate calculation and due-date policy with the association before production use.
+
+## Phase 8: payments and partial allocations
+
+Migration: `migrations/202611300008_phase8_payments.sql`
+
+Adds:
+- `record_cash_payment`: only staff with `payment.cash.record` can record cash collected in person. The logged-in staff account is stored as the recorder.
+- `submit_electronic_payment`: consumers may submit their own GCash/Maya transaction reference and proof; authorized staff may submit on behalf of consumers if granted the permission. These payments remain pending.
+- `review_electronic_payment`: only users with `payment.verify` can approve or reject pending GCash/Maya payments. The verifier and timestamp are recorded.
+- `apply_payment_to_bill`: internal allocation helper supports partial payments and checks that the allocation does not exceed either the remaining payment amount or the outstanding bill balance, including recorded penalties.
+
+Meter readers must receive `payment.cash.record` only if the association authorizes them to collect cash. They must not be granted electronic verification permission. GCash/Maya verification should be assigned to the treasurer or explicitly authorized verifier.
+
+The payment migration is committed but has not been executed or tested against the live Supabase project. Before production, test partial payments, repeated client transaction IDs, overpayments, wrong-association bills, rejection, and verifier permissions. The app must show the association's treasurer-registered GCash/Maya destination separately; this workflow does not itself transfer money or verify a provider transaction automatically.
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
