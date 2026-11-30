@@ -33,8 +33,8 @@ create policy "BWS selfie read authorized staff or subject"
 on storage.objects for select to authenticated
 using (
  bucket_id='consumer-selfies' and
- case when (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
-   and (storage.foldername(name))[2] ~* '^[0-9a-f-]{36}$'
+ case when (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+   and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
  then
    public.has_platform_role() or
    (public.has_association_permission(((storage.foldername(name))[1])::uuid,'consumer.read')) or
@@ -47,8 +47,8 @@ create policy "BWS meter photo read authorized staff or visible subject"
 on storage.objects for select to authenticated
 using (
  bucket_id='meter-reading-photos' and
- case when (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
-   and (storage.foldername(name))[2] ~* '^[0-9a-f-]{36}$'
+ case when (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+   and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
  then
    public.has_platform_role() or
    public.has_association_permission(((storage.foldername(name))[1])::uuid,'meter.reading.read') or
@@ -62,8 +62,8 @@ create policy "BWS payment proof read authorized staff or payer"
 on storage.objects for select to authenticated
 using (
  bucket_id='payment-proofs' and
- case when (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
-   and (storage.foldername(name))[2] ~* '^[0-9a-f-]{36}$'
+ case when (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+   and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
  then
    public.has_platform_role() or
    public.has_association_permission(((storage.foldername(name))[1])::uuid,'payment.read') or
@@ -77,16 +77,16 @@ on storage.objects for insert to authenticated
 with check (
  case
  when bucket_id='consumer-selfies'
-  and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
-  and (storage.foldername(name))[2] ~* '^[0-9a-f-]{36}$'
+  and (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
  then public.has_platform_role() or public.has_association_permission(((storage.foldername(name))[1])::uuid,'consumer.selfie.upload')
  when bucket_id='meter-reading-photos'
-  and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
-  and (storage.foldername(name))[2] ~* '^[0-9a-f-]{36}$'
+  and (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
  then public.has_platform_role() or public.has_association_permission(((storage.foldername(name))[1])::uuid,'meter.photo.upload')
  when bucket_id='payment-proofs'
-  and (storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$'
-  and (storage.foldername(name))[2] ~* '^[0-9a-f-]{36}$'
+  and (storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  and (storage.foldername(name))[2] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
  then public.has_platform_role() or
    public.has_association_permission(((storage.foldername(name))[1])::uuid,'payment.electronic.submit') or
    exists(select 1 from public.user_profiles p
@@ -99,26 +99,26 @@ on storage.objects for update to authenticated
 using (
  case
  when bucket_id='consumer-selfies' then public.has_platform_role() or
-   ((storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$' and
+   ((storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and
     public.has_association_permission(((storage.foldername(name))[1])::uuid,'consumer.selfie.upload'))
  when bucket_id='meter-reading-photos' then public.has_platform_role() or
-   ((storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$' and
+   ((storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and
     public.has_association_permission(((storage.foldername(name))[1])::uuid,'meter.photo.upload'))
  when bucket_id='payment-proofs' then public.has_platform_role() or
-   ((storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$' and
+   ((storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and
     public.has_association_permission(((storage.foldername(name))[1])::uuid,'payment.electronic.submit'))
  else false end
 )
 with check (
  case
  when bucket_id='consumer-selfies' then public.has_platform_role() or
-   ((storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$' and
+   ((storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and
     public.has_association_permission(((storage.foldername(name))[1])::uuid,'consumer.selfie.upload'))
  when bucket_id='meter-reading-photos' then public.has_platform_role() or
-   ((storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$' and
+   ((storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and
     public.has_association_permission(((storage.foldername(name))[1])::uuid,'meter.photo.upload'))
  when bucket_id='payment-proofs' then public.has_platform_role() or
-   ((storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$' and
+   ((storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and
     public.has_association_permission(((storage.foldername(name))[1])::uuid,'payment.electronic.submit'))
  else false end
 );
@@ -128,13 +128,13 @@ on storage.objects for delete to authenticated
 using (
  case
  when bucket_id='consumer-selfies' then public.has_platform_role() or
-   ((storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$' and
+   ((storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and
     public.has_association_permission(((storage.foldername(name))[1])::uuid,'consumer.selfie.upload'))
  when bucket_id='meter-reading-photos' then public.has_platform_role() or
-   ((storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$' and
+   ((storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and
     public.has_association_permission(((storage.foldername(name))[1])::uuid,'meter.photo.upload'))
  when bucket_id='payment-proofs' then public.has_platform_role() or
-   ((storage.foldername(name))[1] ~* '^[0-9a-f-]{36}$' and
+   ((storage.foldername(name))[1] ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' and
     public.has_association_permission(((storage.foldername(name))[1])::uuid,'payment.electronic.submit'))
  else false end
 );
