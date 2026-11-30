@@ -411,6 +411,7 @@ private fun MeterReaderLocalScreen(
         }
 
         if (profile == null) {
+            if (!SupabaseConfiguration.isConfigured()) {
             Text("Backend connection", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = backendBaseUrl,
@@ -442,7 +443,10 @@ private fun MeterReaderLocalScreen(
                     }
                 }
             ) { Text("Save backend URL") }
-            Text("Staff sign-in", style = MaterialTheme.typography.titleMedium)
+            } else {
+                Text("Secure connection: configured Supabase project", style = MaterialTheme.typography.bodySmall)
+            }
+            Text("Sign in", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = username, onValueChange = { username = it },
                 label = { Text(if (SupabaseConfiguration.isConfigured()) "Supabase account email" else "Staff username") }, modifier = Modifier.fillMaxWidth(),
