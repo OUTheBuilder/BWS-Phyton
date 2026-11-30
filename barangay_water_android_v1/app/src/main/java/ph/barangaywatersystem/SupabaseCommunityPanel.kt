@@ -30,6 +30,9 @@ import ph.barangaywatersystem.network.PostAnnouncementCommentRequest
 import ph.barangaywatersystem.network.ReplyAnnouncementCommentRequest
 import ph.barangaywatersystem.network.RecordCommentViewRequest
 import ph.barangaywatersystem.network.MarkNotificationReadRequest
+import ph.barangaywatersystem.network.RequestCommentDeletionRequest
+import ph.barangaywatersystem.network.ReviewCommentDeletionRequest
+import ph.barangaywatersystem.network.CommentDeletionRequestDto
 
 @Composable
 fun SupabaseCommunityPanel(
@@ -42,6 +45,8 @@ fun SupabaseCommunityPanel(
     var announcements by remember { mutableStateOf<List<AnnouncementDto>>(emptyList()) }
     var comments by remember { mutableStateOf<List<AnnouncementCommentDto>>(emptyList()) }
     var notifications by remember { mutableStateOf<List<UserNotificationDto>>(emptyList()) }
+    var deletionRequests by remember { mutableStateOf<List<CommentDeletionRequestDto>>(emptyList()) }
+    var deletionReason by remember { mutableStateOf("Inappropriate, duplicate, or unrelated comment") }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     var commentDraft by remember { mutableStateOf("") }
@@ -59,6 +64,9 @@ fun SupabaseCommunityPanel(
                 announcements = api.getAnnouncements(anon, bearer, associationFilter = "eq.$associationId")
                 comments = api.getAnnouncementComments(anon, bearer, associationFilter = "eq.$associationId")
                 notifications = api.getNotifications(anon, bearer)
+                if (!consumer) {
+                    deletionRequests = try { api.getPendingCommentDeletions(anon,bearer,associationFilter="eq.$associationId") } catch (_:Exception) { emptyList() }
+                }
                 status = "Loaded ${announcements.size} announcements, ${comments.size} visible comments, and ${notifications.size} notifications."
             } catch (e: Exception) {
                 status = "Could not load community updates. Check association membership and permissions."
@@ -156,6 +164,58 @@ fun SupabaseCommunityPanel(
                                     finally { busy = false }
                                 }
                             }) { Text("Send reply") }
+                            OutlinedTextField(deletionReason,{deletionReason=it},label={Text("Deletion request reason")},modifier=Modifier.fillMaxWidth())
+                            OutlinedButton(enabled=!busy && deletionReason.trim().length>=3,onClick={
+                                scope.launch {
+                                    busy=true
+                                    try {
+                                        api.requestCommentDeletion(anon,bearer,RequestCommentDeletionRequest(item.id,deletionReason.trim()))
+                                        status="Deletion request submitted for Association Admin approval."
+                                        loadCommunity()
+                                    } catch (_:Exception) { status="Could not request deletion. Confirm announcement.comment.moderate permission." }
+                                    finally { busy=false }
+                                }
+                            }) { Text("Request comment deletion") }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!consumer && deletionRequests.isNotEmpty()) {
+            Text("Pending comment deletion approvals",style=MaterialTheme.typography.titleMedium)
+            LazyColumn(modifier=Modifier.height(240.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+                items(deletionRequests,key={it.request_id}) { request ->
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            Text("Requested by: ${request.requested_by_name}",style=MaterialTheme.typography.bodySmall)
+                            Text(request.comment_text)
+                            Text("Reason: ${request.reason}")
+                            Text("Requested: ${request.requested_at}",style=MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                                Button(enabled=!busy,onClick={
+                                    scope.launch {
+                                        busy=true
+                                        try {
+                                            api.reviewCommentDeletion(anon,bearer,ReviewCommentDeletionRequest(request.request_id,true,"Approved by Association Admin"))
+                                            status="Comment deletion approved."
+                                            loadCommunity()
+                                        } catch (_:Exception) { status="Approval failed. Only an Association Admin with deletion-approval permission may approve." }
+                                        finally { busy=false }
+                                    }
+                                }) { Text("Approve deletion") }
+                                OutlinedButton(enabled=!busy,onClick={
+                                    scope.launch {
+                                        busy=true
+                                        try {
+                                            api.reviewCommentDeletion(anon,bearer,ReviewCommentDeletionRequest(request.request_id,false,"Rejected by Association Admin"))
+                                            status="Comment deletion rejected; comment restored."
+                                            loadCommunity()
+                                        } catch (_:Exception) { status="Rejection failed. Confirm announcement.comment.delete.approve permission." }
+                                        finally { busy=false }
+                                    }
+                                }) { Text("Reject") }
+                            }
                         }
                     }
                 }
