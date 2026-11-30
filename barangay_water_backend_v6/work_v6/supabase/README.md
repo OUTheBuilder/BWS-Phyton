@@ -33,6 +33,16 @@ The migration file is committed to GitHub; it has **not** been executed against 
 - The Android app must use the user's Supabase access token and must not rely on a client-supplied association ID as proof of authorization.
 - Review policies with test users from two different associations before production. This initial foundation is not a complete production security audit.
 
+## Phase 2: consumer and meter-reading domain
+
+Migration: `migrations/202611300002_phase2_readings.sql`
+
+This adds consumers, water meters, billing periods, reading devices, readings, offline submissions, correction history, sync events, reading requests, and reader assignments. Composite foreign keys prevent linking a consumer, meter, or period across associations. It stores image paths rather than image bytes; files will move to private Supabase Storage buckets in a later phase.
+
+The Phase 2 policies currently grant tenant-scoped reads only. Writes are intentionally withheld until the validated RPC/Edge Function workflows are implemented and tested. Consumer self-read is restricted to the consumer linked to the authenticated profile.
+
+Apply only after Phase 1 has been successfully applied. Use Supabase SQL Editor, review the complete migration, execute it, then verify each new table has RLS enabled. These SQL files are committed to GitHub but have not been run against the live Supabase database.
+
 ## Next phases
 
-Phase 2 will migrate the operational tables (consumers, meters, billing periods, meter readings, offline submissions, correction history, and assignments), including composite foreign keys and association-scoped RLS. Later phases will cover payments/billing, storage buckets, Edge Functions, and Android authentication/sync integration.
+Phase 3 will migrate rates, bills, bill items, payment settings, payments, allocations, penalties, and audit logging. Later phases will cover private storage buckets, Edge Functions, and Android authentication/sync integration.
