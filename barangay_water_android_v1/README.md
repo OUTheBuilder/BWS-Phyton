@@ -37,11 +37,9 @@ The Supabase project must have the reviewed SQL migrations applied in numerical 
 
 ## Still incomplete
 
-- The rest of the Compose workspace still contains legacy FastAPI calls: staff and role management, penalty settings, and several other panels are not yet Supabase-connected.
+- Some legacy Compose screens still call the old FastAPI API. The main Supabase reader, community, billing administration, treasurer payment, consumer portal, consumer provisioning, and staff-management paths have been connected, but they still need integrated live-project testing.
 - A selector is now available when a user belongs to multiple active associations. The first Association Admin still needs to be bootstrapped and assigned the seeded Association Admin role; platform-admin association selection is not yet implemented.
-- Reader device approval management screen, reading assignment download/route management, correction approval UI, comment deletion moderation controls, billing generation, payment proof viewing for treasurers, official receipt numbering, overdue scheduling, disconnection screens, and Bluetooth receipt printing still need integration and testing.
-- Consumer selfie and payment-proof uploads are not yet wired to the screens.
-- Offline reading photos are sent to private Storage, but full consumer photo retrieval/display is still incomplete.
+- Reader device approval management screen, reading assignment download/route management, correction approval UI, comment deletion moderation controls, payment proof viewing for treasurers, official receipt numbering, approved disconnection queue and physical execution screens, and Bluetooth receipt printing still need integration and testing. The daily overdue cron schedule is committed but will not run until its migration is applied and verified in Supabase.
 - No live Supabase migration has been applied or validated against the project, and no real user/device workflow has been field-tested.
 
 ## Build and testing
