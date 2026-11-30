@@ -359,6 +359,14 @@ Migration: `migrations/202611300028_phase28_correction_approval_queue.sql`
 Adds a permission-scoped view for pending corrections and an Android staff panel to inspect the original/proposed reading, consumer, period, reader, edit number, reason and request time. Authorized reviewers can approve or reject through the existing audited RPC; the original reader cannot approve their own correction.
 
 
+
+## Phase 29: comment deletion moderation UI
+
+Migration: `migrations/202611300029_phase29_comment_deletion_queue.sql`
+
+Adds an Association Admin-only pending deletion queue. The Android community panel now lets authorized moderators request deletion with a reason and lets a separate authorized Association Admin approve or reject the request. Approved comments are marked deleted; rejected comments are restored. The requester cannot approve their own request.
+
+
 ## Remaining work
 
 The Supabase connection is still a partial integration, not a production deployment. The next tasks are:
@@ -368,7 +376,7 @@ The Supabase connection is still a partial integration, not a production deploym
 3. Complete billing: configure rate plans, generate bills automatically after the final reading, deliver consumer notifications, and provide bill printing.
 4. Complete payment operations: proof-image viewing for treasurers, receipt numbering and official receipt output, Bluetooth printer testing, and full reconciliation/partial-payment tests.
 5. Verify disconnection permissions and field execution with separate test accounts; verify daily overdue cron execution after Phase 23 is applied.
-6. Complete staff and consumer account recovery, association settings, announcements deletion moderation, notifications/push delivery, and audit-history screens.
+6. Complete staff and consumer account recovery, association settings, push delivery, and audit-history screens.
 7. Execute all reviewed migrations in Supabase, deploy the Edge Functions, and run cross-association RLS/security tests with separate test users before real data is entered.
 
-**Deployment status:** migrations 001–026 and 028 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
+**Deployment status:** migrations 001–026 and 028–029 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
