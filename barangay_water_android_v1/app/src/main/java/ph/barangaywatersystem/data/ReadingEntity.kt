@@ -16,6 +16,8 @@ data class ReadingEntity(
     val deviceKey: String,
     val deviceName: String,
     val readerUsername: String = "",
+    val associationId: String = "",
+    val deviceId: String? = null,
     val initialCurrentReading: String? = null,
     val localEditsJson: String = "[]",
     val comment: String? = null,
