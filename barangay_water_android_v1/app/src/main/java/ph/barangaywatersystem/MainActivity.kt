@@ -70,6 +70,8 @@ import ph.barangaywatersystem.network.SupabaseConfiguration
 import ph.barangaywatersystem.network.SupabaseSessionRepository
 import ph.barangaywatersystem.network.SupabaseReadingQueryApi
 import ph.barangaywatersystem.network.SupabasePaymentSettingsApi
+import ph.barangaywatersystem.network.RecordSupabaseCashPaymentRequest
+import ph.barangaywatersystem.network.ReviewSupabaseElectronicPaymentForBillRequest
 import ph.barangaywatersystem.network.SaveSupabasePaymentSettingsRequest
 import ph.barangaywatersystem.network.SupabasePaymentOperationsApi
 import ph.barangaywatersystem.sync.SyncWorker
@@ -1594,24 +1596,55 @@ private fun MeterReaderLocalScreen(
                                             scope.launch {
                                                 try {
                                                     val token = sessions.accessToken() ?: error("Session expired")
-                                                    val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
-                                                    api.verifyOnlinePayment("Bearer $token", pending.payment_id, PaymentVerificationRequest(true, bill.bill_id, "Transfer checked and confirmed by treasurer."))
-                                                    val receipt = api.getReceipt("Bearer $token", pending.payment_id)
-                                                    paymentReceiptText = buildString {
-                                                        appendLine(receipt.association_name)
-                                                        appendLine("OFFICIAL PAYMENT RECEIPT")
-                                                        appendLine("Receipt: ${receipt.receipt_number}")
-                                                        appendLine("Consumer: ${receipt.consumer_name}")
-                                                        appendLine("Account: ${receipt.account_number}")
-                                                        appendLine("Amount: PHP ${receipt.amount}")
-                                                        appendLine("Method: ${receipt.method.uppercase()}")
-                                                        appendLine("Status: ${receipt.status.uppercase()}")
-                                                        appendLine("Transaction ref: ${receipt.transaction_reference.orEmpty()}")
-                                                        appendLine("Verified by: ${receipt.verified_by.orEmpty()}")
-                                                        receipt.allocations.forEach { appendLine("Bill ${it.period_code}: PHP ${it.amount_applied}") }
+                                                    if (SupabaseConfiguration.isConfigured()) {
+                                                        val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                                        val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabasePaymentOperationsApi::class.java)
+                                                        api.reviewElectronicPaymentForBill(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                            ReviewSupabaseElectronicPaymentForBillRequest(pending.payment_id,bill.bill_id,true,
+                                                                "Transfer checked and confirmed by treasurer."))
+                                                        paymentReceiptText = buildString {
+                                                            appendLine("BARANGAY WATER SYSTEM")
+                                                            appendLine("DIGITAL PAYMENT RECEIPT")
+                                                            appendLine("Payment ID: ${pending.payment_id}")
+                                                            appendLine("Consumer: ${pending.consumer_name}")
+                                                            appendLine("Account: ${pending.account_number}")
+                                                            appendLine("Amount: PHP ${pending.amount}")
+                                                            appendLine("Method: ${pending.method.uppercase()}")
+                                                            appendLine("Status: VERIFIED")
+                                                            appendLine("Transaction ref: ${pending.transaction_reference.orEmpty()}")
+                                                            appendLine("Verified by: ${sessions.username().orEmpty()}")
+                                                            appendLine("Bill ID: ${bill.bill_id}")
+                                                        }
+                                                        pendingOnlinePayments = api.pendingElectronicPayments(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                            associationFilter = "eq.$associationId").map { p ->
+                                                            PendingOnlinePaymentRecord(p.payment_id,p.consumer_id,p.account_number,p.consumer_name,p.amount,
+                                                                p.method,p.transaction_reference,p.proof_reference,p.has_proof_image,p.received_at,p.recorded_by_user_id)
+                                                        }
+                                                        outstandingBills = api.outstandingBills(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                            associationFilter = "eq.$associationId").map { x ->
+                                                            OutstandingBillRecord(x.bill_id,x.consumer_id,x.account_number,x.consumer_name,x.billing_period_id,
+                                                                x.total_amount,x.amount_paid,x.balance,x.due_at,x.status)
+                                                        }
+                                                    } else {
+                                                        val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
+                                                        api.verifyOnlinePayment("Bearer $token", pending.payment_id, PaymentVerificationRequest(true, bill.bill_id, "Transfer checked and confirmed by treasurer."))
+                                                        val receipt = api.getReceipt("Bearer $token", pending.payment_id)
+                                                        paymentReceiptText = buildString {
+                                                            appendLine(receipt.association_name)
+                                                            appendLine("OFFICIAL PAYMENT RECEIPT")
+                                                            appendLine("Receipt: ${receipt.receipt_number}")
+                                                            appendLine("Consumer: ${receipt.consumer_name}")
+                                                            appendLine("Account: ${receipt.account_number}")
+                                                            appendLine("Amount: PHP ${receipt.amount}")
+                                                            appendLine("Method: ${receipt.method.uppercase()}")
+                                                            appendLine("Status: ${receipt.status.uppercase()}")
+                                                            appendLine("Transaction ref: ${receipt.transaction_reference.orEmpty()}")
+                                                            appendLine("Verified by: ${receipt.verified_by.orEmpty()}")
+                                                            receipt.allocations.forEach { appendLine("Bill ${it.period_code}: PHP ${it.amount_applied}") }
+                                                        }
+                                                        pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
+                                                        outstandingBills = api.outstandingBills("Bearer $token").items
                                                     }
-                                                    pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
-                                                    outstandingBills = api.outstandingBills("Bearer $token").items
                                                     paymentOperationsStatus = "Online payment verified, allocated, and digital receipt generated."
                                                 } catch (_: Exception) {
                                                     paymentOperationsStatus = "Verification failed. Check transfer evidence, remaining bill balance, and payment.verify permission."
