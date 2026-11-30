@@ -70,6 +70,7 @@ import ph.barangaywatersystem.network.OnlinePaymentEntryRequest
 import ph.barangaywatersystem.network.PaymentVerificationRequest
 import ph.barangaywatersystem.network.SupabaseConfiguration
 import ph.barangaywatersystem.network.SupabaseSessionRepository
+import ph.barangaywatersystem.network.SupabaseAssociationChoice
 import ph.barangaywatersystem.network.SupabaseReadingQueryApi
 import ph.barangaywatersystem.network.SupabasePaymentSettingsApi
 import ph.barangaywatersystem.network.RecordSupabaseCashPaymentRequest
@@ -123,6 +124,9 @@ private fun MeterReaderLocalScreen(
     var backendUrlMessage by remember { mutableStateOf("Backend not configured. Enter your hosted HTTPS API address when available.") }
     var password by remember { mutableStateOf("") }
     var profile by remember { mutableStateOf<StaffProfile?>(null) }
+    var availableAssociations by remember { mutableStateOf<List<SupabaseAssociationChoice>>(emptyList()) }
+    var selectedAssociationId by remember { mutableStateOf(sessions.associationId().orEmpty()) }
+    var associationMenuExpanded by remember { mutableStateOf(false) }
     var loginMessage by remember { mutableStateOf("Staff login requires a configured HTTPS backend.") }
     var loggingIn by remember { mutableStateOf(false) }
     var enrolling by remember { mutableStateOf(false) }
@@ -386,7 +390,10 @@ private fun MeterReaderLocalScreen(
         if (savedToken != null && profile == null) {
             try {
                 if (SupabaseConfiguration.isConfigured()) {
-                    profile = SupabaseSessionRepository(sessions).restoreSession()
+                    val repository = SupabaseSessionRepository(sessions)
+                    profile = repository.restoreSession()
+                    availableAssociations = repository.loadAssociationChoices()
+                    selectedAssociationId = sessions.associationId().orEmpty()
                 } else {
                     val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
                     profile = api.me("Bearer $savedToken")
@@ -484,7 +491,11 @@ private fun MeterReaderLocalScreen(
                     scope.launch {
                         try {
                             val staff = if (SupabaseConfiguration.isConfigured()) {
-                                SupabaseSessionRepository(sessions).signIn(username.trim(), password)
+                                val repository = SupabaseSessionRepository(sessions)
+                                val result = repository.signIn(username.trim(), password)
+                                availableAssociations = result.associations
+                                selectedAssociationId = sessions.associationId().orEmpty()
+                                result.profile
                             } else {
                                 val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
                                 val token = api.login(username.trim(), password)
@@ -579,6 +590,36 @@ private fun MeterReaderLocalScreen(
                 password = ""
                 loginMessage = "Signed out."
             }) { Text("Sign out") }
+        }
+
+        if (profile != null && SupabaseConfiguration.isConfigured() && availableAssociations.size > 1) {
+            Text("Choose the association you are working with", style = MaterialTheme.typography.titleMedium)
+            Box {
+                OutlinedButton(onClick = { associationMenuExpanded = true }) {
+                    val selectedName = availableAssociations.firstOrNull { it.id == selectedAssociationId }?.name
+                    Text(selectedName ?: "Select an association")
+                }
+                DropdownMenu(expanded = associationMenuExpanded, onDismissRequest = { associationMenuExpanded = false }) {
+                    availableAssociations.forEach { choice ->
+                        DropdownMenuItem(text = { Text(choice.name) }, onClick = {
+                            associationMenuExpanded = false
+                            scope.launch {
+                                try {
+                                    SupabaseSessionRepository(sessions).selectAssociation(choice.id)
+                                    selectedAssociationId = choice.id
+                                    profile = profile?.copy(association_id = choice.id)
+                                    loginMessage = "Working in ${choice.name}."
+                                } catch (_: Exception) {
+                                    loginMessage = "Could not select this association. Confirm your active membership."
+                                }
+                            }
+                        })
+                    }
+                }
+            }
+            if (selectedAssociationId.isBlank()) {
+                Text("Select an association before opening association records.", style = MaterialTheme.typography.bodySmall)
+            }
         }
 
         if (profile != null && SupabaseConfiguration.isConfigured() && !sessions.associationId().isNullOrBlank() && !profile!!.must_change_password) {
