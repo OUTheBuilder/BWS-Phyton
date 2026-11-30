@@ -169,6 +169,24 @@ To configure a local build, add these properties to the developer's local Gradle
 The Android interface and configuration files are committed, but the app has not yet been connected to a live Supabase project or built/tested with project credentials.
 
 
+
+## Phase 11: announcements, comments and notification inbox
+
+Migration: `migrations/202611300011_phase11_announcements_notifications.sql`
+
+Creates association-scoped announcements, consumer comments, staff replies, comment view/reply event history, deletion requests, and per-user notifications. Key workflows:
+
+- Only users with `announcement.manage` can publish association announcements. Publishing creates an in-app notification for active association members.
+- An authenticated consumer profile can comment only on a published, unexpired announcement in their own association.
+- Staff with `announcement.reply` can record that they first viewed a comment and reply. The first viewer, first replier, timestamps, and subsequent events are retained.
+- Comment deletion is a request-and-review workflow. The requester cannot approve their own request; the comment is hidden while pending and either restored or deleted after review.
+- Each user can read only their own notification inbox and mark their own notification as read.
+
+Android contract: `barangay_water_android_v1/app/src/main/java/ph/barangaywatersystem/network/SupabaseCommunityApi.kt`. It includes feed, comments, replies, notification reads, and authenticated RPC methods. This is an API contract, not yet connected to the visible Compose screens or tested in a device build.
+
+Grant `announcement.manage`, `announcement.reply`, and `announcement.comment.moderate` to the intended association roles. The Phase 11 migration and Android interface are committed but have not been executed/deployed or tested against the live Supabase project. The current consumer-comment policy expects consumer profiles to have active association membership as well as a linked consumer profile; ensure provisioning creates that membership.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
