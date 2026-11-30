@@ -268,6 +268,14 @@ Migration: `migrations/202611300018_phase18_payment_review_allocation.sql`
 Adds a treasurer RPC that verifies a pending electronic payment and allocates it to the bill selected in the review panel, checking that the bill belongs to the same consumer and association. The Android treasurer panel now uses Supabase RPCs for cash collection and electronic-payment verification, and produces a digital receipt text with the payment ID and responsible user. A separate numbered/official receipt series and proof-image viewing are still not complete.
 
 
+
+## Phase 19: consumer self-service portal
+
+Migration: `migrations/202611300019_phase19_consumer_portal_views.sql`
+
+Adds consumer-scoped views for the signed-in user's bills, meter readings, payment history, and association GCash/Maya destinations. Bills include allocated payments and penalties; meter-photo paths are returned only when the association's consumer photo visibility setting is enabled. The Android consumer portal now loads these records from Supabase, downloads visible meter photos through authenticated private Storage access, and submits GCash/Maya payments through the authenticated RPC. Optional proof images are uploaded to the private payment-proofs bucket before submission.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
