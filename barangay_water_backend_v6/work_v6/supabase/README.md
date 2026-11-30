@@ -304,6 +304,20 @@ The Android staff-management panel now uses Supabase for association roles, perm
 Before using the panel, the first Association Admin must be securely provisioned and assigned to the association's seeded `Association Admin` role. The admin role must be reviewed, and permissions should be tested with separate test users. The migration and UI are committed but not applied or tested against the live project.
 
 
+
+## First Association Admin bootstrap
+
+Template: `FIRST_ADMIN_BOOTSTRAP_TEMPLATE.sql`
+
+After migrations 001–022 have succeeded:
+1. Create and confirm the first project Auth user in Supabase Dashboard → Authentication → Users.
+2. Copy the template into SQL Editor and replace every `REPLACE_WITH_...` value with the real barangay, municipality, province, association name, Auth email, and admin first/last name.
+3. Run it once for the first association. Repeat with the same Auth email and another association name if the same admin is responsible for more than one association.
+4. Sign into the Android app using that Auth email and password.
+
+This bootstrap must be run by the Supabase project owner in SQL Editor. Do not expose a public function that lets an arbitrary first user claim Association Admin. Review the generated association IDs and assigned role in Table Editor after execution.
+
+
 ## Remaining work
 
 The Supabase connection is still a partial integration, not a production deployment. The next tasks are:
@@ -316,4 +330,4 @@ The Supabase connection is still a partial integration, not a production deploym
 6. Complete staff and consumer account recovery, association settings, announcements deletion moderation, notifications/push delivery, and audit-history screens.
 7. Execute all reviewed migrations in Supabase, deploy the Edge Functions, and run cross-association RLS/security tests with separate test users before real data is entered.
 
-**Deployment status:** migrations 001–021 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
+**Deployment status:** migrations 001–022 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
