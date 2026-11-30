@@ -1828,8 +1828,15 @@ private fun MeterReaderLocalScreen(
                                         scope.launch {
                                             try {
                                                 val token = sessions.accessToken() ?: error("Session expired")
-                                                val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
-                                                val bytes = api.getPaymentProof("Bearer $token", pending.payment_id).bytes()
+                                                val bytes = if (SupabaseConfiguration.isConfigured()) {
+                                                    val proofPath = pending.proof_reference ?: error("No private proof path is available.")
+                                                    ApiClient.create(SupabaseConfiguration.projectUrl)
+                                                        .create(SupabaseStorageApi::class.java)
+                                                        .downloadPrivateObject(SupabaseConfiguration.anonKey,"Bearer $token","payment-proofs",proofPath).bytes()
+                                                } else {
+                                                    ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
+                                                        .getPaymentProof("Bearer $token", pending.payment_id).bytes()
+                                                }
                                                 val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
                                                     ?: error("The uploaded screenshot could not be displayed.")
                                                 paymentProofImages = paymentProofImages + (pending.payment_id to bitmap.asImageBitmap())
