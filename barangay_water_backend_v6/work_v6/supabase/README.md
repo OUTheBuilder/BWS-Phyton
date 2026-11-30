@@ -243,7 +243,7 @@ Important integration boundary: the large existing Compose workspace still conta
 
 Migration: `migrations/202611300015_phase15_reader_query_views.sql`
 
-Adds a security-invoker view for outstanding consumers in open/reading billing periods. It only returns consumers the signed-in reader is assigned to, or all association consumers when the reader has `meter.reading.read`. The Android reading panel now queries Supabase for billing periods and outstanding consumers when the project is configured. Outstanding consumers include the signed-in reader's assigned route order when available, with unassigned permitted accounts sorted after assigned route stops.
+Adds a security-invoker view for outstanding consumers in open/reading billing periods. It only returns consumers the signed-in reader is assigned to, or all association consumers when the reader has `meter.reading.read`. The Android reading panel now queries Supabase for billing periods and outstanding consumers when the project is configured. Outstanding consumers include the signed-in reader's assigned route order when available, with unassigned permitted accounts sorted after assigned route stops. The staff workspace also includes an association schedule configuration form for monthly day-of-month or recurring interval schedules.
 
 
 
@@ -364,7 +364,7 @@ Adds a permission-scoped view for pending corrections and an Android staff panel
 The Supabase connection is still a partial integration, not a production deployment. The next tasks are:
 
 1. Bootstrap the first barangay, associations, and Association Admin account safely; the Android selector for staff/consumer users with multiple active association memberships is implemented, but platform-admin association selection remains.
-2. Complete the meter-reader workflow: finish schedule/route assignment management UI and test offline corrections and duplicate submissions across multiple devices.
+2. Complete the meter-reader workflow: finish staff route assignment UI and test offline corrections and duplicate submissions across multiple devices.
 3. Complete billing: configure rate plans, generate bills automatically after the final reading, deliver consumer notifications, and provide bill printing.
 4. Complete payment operations: proof-image viewing for treasurers, receipt numbering and official receipt output, Bluetooth printer testing, and full reconciliation/partial-payment tests.
 5. Verify disconnection permissions and field execution with separate test accounts; verify daily overdue cron execution after Phase 23 is applied.
