@@ -276,6 +276,22 @@ Migration: `migrations/202611300019_phase19_consumer_portal_views.sql`
 Adds consumer-scoped views for the signed-in user's bills, meter readings, payment history, and association GCash/Maya destinations. Bills include allocated payments and penalties; meter-photo paths are returned only when the association's consumer photo visibility setting is enabled. The Android consumer portal now loads these records from Supabase, downloads visible meter photos through authenticated private Storage access, and submits GCash/Maya payments through the authenticated RPC. Optional proof images are uploaded to the private payment-proofs bucket before submission.
 
 
+
+## Phase 20: consumer registration and printed login slip
+
+Edge Function: `functions/provision-consumer/index.ts`
+
+The consumer registration workflow requires an authorized caller with both `consumer.manage` and `consumer.selfie.upload`. The Android app creates a consumer UUID, uploads the required selfie into the private `consumer-selfies` bucket, then calls this function. The function verifies the upload exists, creates the consumer record, creates a confirmed Supabase Auth account with a generated login email and strong temporary password, creates the matching consumer profile and association membership, and records an audit event. Failed profile or membership creation triggers rollback of the Auth and consumer records.
+
+The generated login email and temporary password are returned once to the authorized registrar and shown in the printed account slip. The password is not stored in the app database or returned by later queries. The consumer must change it on first login. The generated email is a login alias; no email is sent to the consumer.
+
+Deploy with the Supabase CLI after setting the same server-only secrets used by `provision-staff`:
+`supabase functions deploy provision-consumer`.
+Never place the service-role key in the Android app. The Android consumer registration form now uploads the selfie and calls this Edge Function when Supabase is configured.
+
+The Edge Function is committed but has not been deployed or tested against the live project. Before production, verify the Auth email policy, private Storage policy, duplicate account handling, password slip printing, and consumer first-login password change using test accounts.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
