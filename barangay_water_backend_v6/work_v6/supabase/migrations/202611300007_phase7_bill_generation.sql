@@ -23,6 +23,7 @@ declare
   v_usage numeric(14,3);
   v_water numeric(14,2);
   v_total numeric(14,2);
+  v_new_bill_id uuid;
 begin
   if v_actor is null then raise exception 'Authentication required' using errcode='28000'; end if;
   if p_due_at is null or p_due_at <= now() then
@@ -41,7 +42,7 @@ begin
 
   select * into v_rate from public.rate_plans
     where association_id=p_association_id and is_active
-    order by version desc,created_at desc limit 1;
+    order by version desc limit 1;
   if not found then raise exception 'No active rate plan is configured' using errcode='22023'; end if;
 
   select count(*) into v_expected from public.consumers
@@ -76,16 +77,16 @@ begin
         'maintenance_fee',v_rate.maintenance_fee),
       v_total,p_due_at,'issued')
     on conflict(association_id,consumer_id,billing_period_id) do nothing
-    returning id into v_bill.id;
+    returning id into v_new_bill_id;
 
-    if v_bill.id is not null then
+    if v_new_bill_id is not null then
       insert into public.bill_items(association_id,bill_id,description,quantity,unit_price,amount)
       values
-        (p_association_id,v_bill.id,'Water consumption',v_usage,v_rate.rate_per_cubic_meter,v_water),
-        (p_association_id,v_bill.id,'Maintenance fee',1,v_rate.maintenance_fee,v_rate.maintenance_fee);
+        (p_association_id,v_new_bill_id,'Water consumption',v_usage,v_rate.rate_per_cubic_meter,v_water),
+        (p_association_id,v_new_bill_id,'Maintenance fee',1,v_rate.maintenance_fee,v_rate.maintenance_fee);
       v_created := v_created+1;
     end if;
-    v_bill.id := null;
+    v_new_bill_id := null;
   end loop;
 
   insert into public.audit_logs(association_id,actor_user_id,action,entity_type,entity_id,change_summary)
