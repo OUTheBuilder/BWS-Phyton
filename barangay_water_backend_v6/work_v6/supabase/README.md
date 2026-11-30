@@ -146,6 +146,29 @@ The disconnection request queue is readable only by active association members a
 Grant `penalty.manage`, `disconnection.request`, `disconnection.approve`, and `disconnection.execute` only to the appropriate association roles. The Phase 9 migration is committed but has not been executed or validated against the live Supabase database.
 
 
+
+## Phase 10: Android Supabase integration groundwork
+
+The Android project now has:
+- `SupabaseFunctionsApi.kt`: Retrofit contract for `POST /functions/v1/sync-meter-readings`, including the required `apikey` and user Bearer token headers.
+- `SupabaseConfiguration.kt`: reads the project URL and public anon key from Android BuildConfig.
+- `app/build.gradle.kts`: accepts Gradle properties `BWS_SUPABASE_URL` and `BWS_SUPABASE_ANON_KEY`.
+
+Build with the Supabase project URL and public anon key as Gradle properties. The anon key is intended for client use; the service-role key and database password must never be included in the APK, source, or Gradle properties.
+
+### Android integration gap identified
+
+The existing Android `SyncWorker` still calls the old FastAPI route `api/v1/meter-readings/sync`. Its existing queued-reading model sends a device key, but the Supabase RPC requires the authorized database `device_id` UUID and `association_id` UUID. It also expects the exact Supabase payload field names and response statuses. Therefore the new Retrofit contract is groundwork only; the worker has deliberately not been switched over yet. Switching it before device enrollment and association context are implemented would cause failed or unsafe sync attempts.
+
+Next Android tasks are to add association/device IDs to the encrypted session or local outbox, implement authenticated device enrollment/approval, upload meter photos to private Storage before submitting their paths, map the server's `ACCEPTED`/`DUPLICATE` results to local states, and only then switch WorkManager to this Supabase function. Preserve pending local outbox records during the transition.
+
+To configure a local build, add these properties to the developer's local Gradle properties (not a committed file):
+- `BWS_SUPABASE_URL=https://<project-ref>.supabase.co/`
+- `BWS_SUPABASE_ANON_KEY=<public-anon-key>`
+
+The Android interface and configuration files are committed, but the app has not yet been connected to a live Supabase project or built/tested with project credentials.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
