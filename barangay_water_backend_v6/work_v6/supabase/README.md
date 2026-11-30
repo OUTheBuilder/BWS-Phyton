@@ -364,7 +364,7 @@ Adds a permission-scoped view for pending corrections and an Android staff panel
 The Supabase connection is still a partial integration, not a production deployment. The next tasks are:
 
 1. Bootstrap the first barangay, associations, and Association Admin account safely; the Android selector for staff/consumer users with multiple active association memberships is implemented, but platform-admin association selection remains.
-2. Complete the meter-reader workflow: finish staff route assignment UI and test offline corrections and duplicate submissions across multiple devices.
+2. Test staff schedule and custom-order reader route assignment with separate staff/reader accounts; test offline corrections and duplicate submissions across multiple devices.
 3. Complete billing: configure rate plans, generate bills automatically after the final reading, deliver consumer notifications, and provide bill printing.
 4. Complete payment operations: proof-image viewing for treasurers, receipt numbering and official receipt output, Bluetooth printer testing, and full reconciliation/partial-payment tests.
 5. Verify disconnection permissions and field execution with separate test accounts; verify daily overdue cron execution after Phase 23 is applied.
