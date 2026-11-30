@@ -26,6 +26,7 @@ The Supabase project must have the reviewed SQL migrations applied in numerical 
 - Optional meter photos are uploaded to the private Storage bucket before the reading submission.
 - Billing periods and outstanding consumer lists are queried from Supabase for the meter-reader workspace.
 - A Supabase community panel supports announcement publishing, consumer comments, staff replies, and notification inbox reads.
+- The treasurer's GCash/Maya association account settings panel reads and saves through an authenticated Supabase RPC.
 - Existing local reading outbox, local corrections, and sync status display remain available.
 - GitHub Actions automatically attempts a debug APK build on Android project changes.
 
