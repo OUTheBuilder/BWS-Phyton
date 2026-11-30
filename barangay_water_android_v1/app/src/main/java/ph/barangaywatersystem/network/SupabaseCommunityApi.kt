@@ -37,6 +37,11 @@ data class AnnouncementReplyDto(
     val created_at: String
 )
 
+data class CommentDeletionRequestDto(
+    val request_id:String,val association_id:String,val comment_id:String,val comment_text:String,
+    val requested_by_user_id:String,val reason:String,val requested_at:String,val requested_by_name:String
+)
+
 data class UserNotificationDto(
     val id: String,
     val association_id: String?,
@@ -64,6 +69,13 @@ data class ReviewCommentDeletionRequest(val p_request_id: String, val p_approve:
 
 /** Uses the caller JWT; RLS and database RPC permissions enforce association scope. */
 interface SupabaseCommunityApi {
+    @GET("rest/v1/association_comment_deletion_queue")
+    suspend fun getPendingCommentDeletions(
+        @Header("apikey") anonKey:String,@Header("Authorization") bearerToken:String,
+        @Query("select") select:String = "request_id,association_id,comment_id,comment_text,requested_by_user_id,reason,requested_at,requested_by_name",
+        @Query("association_id") associationFilter:String,@Query("order") order:String = "requested_at.asc"
+    ):List<CommentDeletionRequestDto>
+
     @GET("rest/v1/announcements")
     suspend fun getAnnouncements(
         @Header("apikey") anonKey: String,
