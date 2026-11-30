@@ -343,6 +343,14 @@ Migration: `migrations/202611300025_phase25_device_admin_view.sql`
 Adds a security-invoker view exposing enrolled reader device names, owner, status and approval timestamps only to users with `reading.device.approve`. The Android staff workspace now includes a queue to approve pending devices and revoke authorized devices. The database prevents a reader from approving their own device. Device keys are never exposed by the view.
 
 
+
+## Phase 26: disconnection approval and field execution queue
+
+Migration: `migrations/202611300026_phase26_disconnection_queue_view.sql`
+
+Adds a permission-scoped view for disconnection requests. The Android staff workspace now lets authorized staff approve or reject requests, and lets authorized meter readers record the physical result for approved requests. The database RPCs preserve reviewer, executor, and timestamps and prevent the original requester from approving their own request.
+
+
 ## Remaining work
 
 The Supabase connection is still a partial integration, not a production deployment. The next tasks are:
@@ -351,8 +359,8 @@ The Supabase connection is still a partial integration, not a production deploym
 2. Complete the meter-reader workflow: download assignments/routes, show device approval status, implement offline reading corrections and approval UI, and test duplicate submissions across multiple devices.
 3. Complete billing: configure rate plans, generate bills automatically after the final reading, deliver consumer notifications, and provide bill printing.
 4. Complete payment operations: proof-image viewing for treasurers, receipt numbering and official receipt output, Bluetooth printer testing, and full reconciliation/partial-payment tests.
-5. Add the approved disconnection queue and physical execution screens; verify daily overdue cron execution after Phase 23 is applied.
+5. Verify disconnection permissions and field execution with separate test accounts; verify daily overdue cron execution after Phase 23 is applied.
 6. Complete staff and consumer account recovery, association settings, announcements deletion moderation, notifications/push delivery, and audit-history screens.
 7. Execute all reviewed migrations in Supabase, deploy the Edge Functions, and run cross-association RLS/security tests with separate test users before real data is entered.
 
-**Deployment status:** migrations 001–025 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
+**Deployment status:** migrations 001–026 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
