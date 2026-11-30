@@ -36,7 +36,9 @@ declare
  v_receipt text;
 begin
  if new.status<>'verified' then return new; end if;
- if tg_op='UPDATE' and old.status='verified' then return new; end if;
+ if tg_op='UPDATE' then
+  if old.status='verified' then return new; end if;
+ end if;
  if exists(select 1 from public.payment_receipts where payment_id=new.id) then return new; end if;
 
  insert into public.association_receipt_counters(association_id,receipt_year,last_number)
