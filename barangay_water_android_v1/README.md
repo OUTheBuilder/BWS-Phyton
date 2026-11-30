@@ -25,6 +25,7 @@ The Supabase project must have the reviewed SQL migrations applied in numerical 
 - WorkManager submits pending readings through the authenticated Supabase Edge Function.
 - Optional meter photos are uploaded to the private Storage bucket before the reading submission.
 - Billing periods and outstanding consumer lists are queried from Supabase for the meter-reader workspace; assigned consumers are ordered by the reader's saved route order when available.
+- Association staff can configure a monthly or interval-based meter-reading schedule.
 - A Supabase community panel supports announcement publishing, consumer comments, staff replies, and notification inbox reads.
 - A Supabase billing administration panel supports rate-plan versioning, grace-period/penalty configuration, bill generation for a selected period, and overdue-account review.
 - Association Admins can review pending meter-reader device enrollments and approve or revoke devices through a permission-checked Supabase queue.
