@@ -69,6 +69,29 @@ From the Supabase CLI in this folder's project root, configure the project link 
 
 These Phase 4 files are committed to GitHub but have not been executed or deployed to the live Supabase project. Test with two separate association users before real account provisioning.
 
+
+## Phase 5: offline meter-reading synchronization
+
+Migration: `migrations/202611300005_phase5_reading_sync.sql`
+
+This adds the authenticated `sync_meter_reading_submissions(jsonb)` database RPC and tenant-safe submission links. It accepts batches of 1–100 queued readings, verifies the signed-in reader's association permission, authorized device ownership, consumer assignment (or broader reading permission), active billing period, and active consumer. Each local submission ID is idempotent: retrying the same submission returns its stored result instead of creating another reading.
+
+For competing offline devices, the earliest valid device-captured timestamp is kept as the accepted reading. Later submissions are retained and flagged as duplicates. If an earlier-captured reading arrives after a later one, the accepted reading is updated and the former accepted submission is marked duplicate. Sync events preserve the actor and result.
+
+Edge Function: `functions/sync-meter-readings/index.ts`
+
+The Android client sends its queued submissions to this function with the user's Supabase access token. The function forwards the caller JWT to the database RPC; it does not use or expose a service-role key.
+
+### Required setup before testing
+
+- Apply migrations 001 through 005 in order. Each migration is a one-time SQL migration; do not paste and rerun a migration that has already succeeded.
+- Create the association's meter-reader role and grant `meter.reading.submit`. Grant `meter.reading.read` only where a reader is permitted to work beyond explicitly assigned consumers.
+- Create a reading device row for the meter reader with `status='authorized'` and the matching `user_id` and `association_id`.
+- Deploy the `sync-meter-readings` Edge Function.
+- Test with two test associations, an assigned and unassigned consumer, a revoked device, a repeated client submission ID, and two devices syncing readings in both timestamp orders.
+
+The Phase 5 SQL and Edge Function are committed to GitHub but have not been run or deployed in the live Supabase project. The database migration has not been validated against a live PostgreSQL instance. Do not use real consumer data until the migration and cross-association tests pass.
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
