@@ -71,8 +71,8 @@ select b.id as bill_id,bp.period_code,b.total_amount as base_amount,
  b.due_at,
  case
   when b.total_amount+coalesce(pen.penalty_amount,0)-coalesce(paid.amount_paid,0)<=0 then 'paid'
-  when coalesce(paid.amount_paid,0)>0 then 'partially_paid'
   when now()>b.due_at+make_interval(days=>coalesce(s.grace_period_days,0)) then 'overdue'
+  when coalesce(paid.amount_paid,0)>0 then 'partially_paid'
   else b.status
  end as status
 from public.bills b
