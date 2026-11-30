@@ -50,7 +50,8 @@ class SessionStore(context: Context) {
         require(accessToken.isNotBlank() && refreshToken.isNotBlank() && userId.isNotBlank())
         val access = encrypt(accessToken)
         val refresh = encrypt(refreshToken)
-        preferences.edit()
+        val previousAssociation = preferences.getString(KEY_ASSOCIATION_ID, null)
+        val editor = preferences.edit()
             .putString(KEY_TOKEN, Base64.encodeToString(access.first, Base64.NO_WRAP))
             .putString(KEY_IV, Base64.encodeToString(access.second, Base64.NO_WRAP))
             .putString(KEY_REFRESH_TOKEN, Base64.encodeToString(refresh.first, Base64.NO_WRAP))
@@ -58,8 +59,8 @@ class SessionStore(context: Context) {
             .putString(KEY_USER_ID, userId)
             .putString(KEY_USERNAME, username)
             .putString(KEY_ASSOCIATION_ID, associationId)
-            .remove(KEY_DEVICE_ID)
-            .apply()
+        if (previousAssociation != associationId) editor.remove(KEY_DEVICE_ID)
+        editor.apply()
     }
 
     fun refreshToken(): String? = decryptStored(KEY_REFRESH_TOKEN, KEY_REFRESH_IV)
