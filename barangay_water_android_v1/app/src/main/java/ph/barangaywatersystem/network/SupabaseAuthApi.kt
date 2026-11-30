@@ -30,6 +30,7 @@ data class SupabaseProfileRecord(
     val must_change_password: Boolean
 )
 data class SupabaseMembershipRecord(val association_id: String)
+data class SupabaseAssociationChoice(val id: String,val name: String)
 data class SupabaseDeviceEnrollmentRequest(
     val p_association_id: String,
     val p_device_key: String,
@@ -86,6 +87,14 @@ interface SupabaseAuthApi {
         @Query("is_active") activeFilter: String = "eq.true",
         @Query("limit") limit: Int = 20
     ): List<SupabaseMembershipRecord>
+
+    @GET("rest/v1/associations")
+    suspend fun getAssociationChoices(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Query("select") select: String = "id,name",
+        @Query("id") idFilter: String
+    ): List<SupabaseAssociationChoice>
 
     @POST("rest/v1/rpc/request_reading_device_enrollment")
     suspend fun requestDeviceEnrollment(
