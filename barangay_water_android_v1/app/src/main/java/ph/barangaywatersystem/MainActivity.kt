@@ -69,6 +69,8 @@ import ph.barangaywatersystem.network.PaymentVerificationRequest
 import ph.barangaywatersystem.network.SupabaseConfiguration
 import ph.barangaywatersystem.network.SupabaseSessionRepository
 import ph.barangaywatersystem.network.SupabaseReadingQueryApi
+import ph.barangaywatersystem.network.SupabasePaymentSettingsApi
+import ph.barangaywatersystem.network.SaveSupabasePaymentSettingsRequest
 import ph.barangaywatersystem.sync.SyncWorker
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1213,12 +1215,23 @@ private fun MeterReaderLocalScreen(
                         scope.launch {
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
-                                val settings = ApiClient.create(backendBaseUrl)
-                                    .create(PaymentSettingsApi::class.java)
-                                    .getAccountSettings("Bearer $token")
-                                gcashAccountNumber = settings.gcash_number.orEmpty()
-                                mayaAccountNumber = settings.maya_number.orEmpty()
-                                paymentSettingsStatus = "Payment accounts loaded for ${settings.association_name}."
+                                if (SupabaseConfiguration.isConfigured()) {
+                                    val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                    val settings = ApiClient.create(SupabaseConfiguration.projectUrl)
+                                        .create(SupabasePaymentSettingsApi::class.java)
+                                        .getSettings(SupabaseConfiguration.anonKey, "Bearer $token", associationFilter = "eq.$associationId")
+                                        .firstOrNull()
+                                    gcashAccountNumber = settings?.gcash_number.orEmpty()
+                                    mayaAccountNumber = settings?.maya_number.orEmpty()
+                                    paymentSettingsStatus = "Association payment accounts loaded."
+                                } else {
+                                    val settings = ApiClient.create(backendBaseUrl)
+                                        .create(PaymentSettingsApi::class.java)
+                                        .getAccountSettings("Bearer $token")
+                                    gcashAccountNumber = settings.gcash_number.orEmpty()
+                                    mayaAccountNumber = settings.maya_number.orEmpty()
+                                    paymentSettingsStatus = "Payment accounts loaded for ${settings.association_name}."
+                                }
                             } catch (_: Exception) {
                                 paymentSettingsStatus = "Access denied or unable to load settings. This account needs payment.settings.manage permission."
                             } finally { loadingPaymentSettings = false }
@@ -1244,7 +1257,7 @@ private fun MeterReaderLocalScreen(
                     singleLine = true
                 )
                 Button(
-                    enabled = !loadingPaymentSettings && !savingPaymentSettings && backendBaseUrl.isNotBlank(),
+                    enabled = !loadingPaymentSettings && !savingPaymentSettings && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         savingPaymentSettings = true
@@ -1252,15 +1265,27 @@ private fun MeterReaderLocalScreen(
                         scope.launch {
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
-                                ApiClient.create(backendBaseUrl)
-                                    .create(PaymentSettingsApi::class.java)
-                                    .updateAccountSettings(
-                                        "Bearer $token",
-                                        PaymentAccountSettingsUpdate(
-                                            gcash_number = gcashAccountNumber.trim().ifBlank { null },
-                                            maya_number = mayaAccountNumber.trim().ifBlank { null }
+                                if (SupabaseConfiguration.isConfigured()) {
+                                    val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                    ApiClient.create(SupabaseConfiguration.projectUrl)
+                                        .create(SupabasePaymentSettingsApi::class.java)
+                                        .saveSettings(SupabaseConfiguration.anonKey, "Bearer $token",
+                                            SaveSupabasePaymentSettingsRequest(
+                                                p_association_id = associationId,
+                                                p_gcash_number = gcashAccountNumber.trim().ifBlank { null },
+                                                p_maya_number = mayaAccountNumber.trim().ifBlank { null }
+                                            ))
+                                } else {
+                                    ApiClient.create(backendBaseUrl)
+                                        .create(PaymentSettingsApi::class.java)
+                                        .updateAccountSettings(
+                                            "Bearer $token",
+                                            PaymentAccountSettingsUpdate(
+                                                gcash_number = gcashAccountNumber.trim().ifBlank { null },
+                                                maya_number = mayaAccountNumber.trim().ifBlank { null }
+                                            )
                                         )
-                                    )
+                                }
                                 paymentSettingsStatus = "GCash and Maya account settings saved for this association."
                             } catch (_: Exception) {
                                 paymentSettingsStatus = "Could not save. Check number format and confirm payment.settings.manage permission."
