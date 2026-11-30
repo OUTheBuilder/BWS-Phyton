@@ -10,7 +10,8 @@ data class OutstandingReadingConsumer(
     val first_name: String,
     val last_name: String,
     val address: String,
-    val sitio_purok: String? = null
+    val sitio_purok: String? = null,
+    val route_order: Int? = null
 )
 
 interface OutstandingReadingsApi {
