@@ -68,6 +68,7 @@ import ph.barangaywatersystem.network.OnlinePaymentEntryRequest
 import ph.barangaywatersystem.network.PaymentVerificationRequest
 import ph.barangaywatersystem.network.SupabaseConfiguration
 import ph.barangaywatersystem.network.SupabaseSessionRepository
+import ph.barangaywatersystem.network.SupabaseReadingQueryApi
 import ph.barangaywatersystem.sync.SyncWorker
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1675,17 +1676,24 @@ private fun MeterReaderLocalScreen(
         Divider()
         Text("Billing period", style = MaterialTheme.typography.titleMedium)
         Button(
-            enabled = profile != null && profile?.must_change_password == false && !loadingPeriods && backendBaseUrl.isNotBlank(),
+            enabled = profile != null && profile?.must_change_password == false && !loadingPeriods && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
             onClick = {
                 loadingPeriods = true
                 billingPeriodStatus = "Loading billing periods…"
                 scope.launch {
                     try {
                         val token = sessions.accessToken() ?: error("Session expired")
-                        val response = ApiClient.create(backendBaseUrl).create(BillingPeriodApi::class.java)
-                            .listBillingPeriods("Bearer $token")
-                        billingPeriods = response.items
-                        billingPeriodStatus = "Loaded ${response.items.size} periods for your association."
+                        if (SupabaseConfiguration.isConfigured()) {
+                            val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                            billingPeriods = ApiClient.create(SupabaseConfiguration.projectUrl)
+                                .create(SupabaseReadingQueryApi::class.java)
+                                .listBillingPeriods(SupabaseConfiguration.anonKey, "Bearer $token", associationFilter = "eq.$associationId")
+                        } else {
+                            val response = ApiClient.create(backendBaseUrl).create(BillingPeriodApi::class.java)
+                                .listBillingPeriods("Bearer $token")
+                            billingPeriods = response.items
+                        }
+                        billingPeriodStatus = "Loaded ${billingPeriods.size} periods for your association."
                     } catch (_: Exception) {
                         billingPeriodStatus = "Could not load periods. Confirm reading.view permission and backend connectivity."
                     } finally { loadingPeriods = false }
@@ -1708,15 +1716,23 @@ private fun MeterReaderLocalScreen(
         }
         if (periodId.isNotBlank()) {
             Button(
-                enabled = profile != null && profile?.must_change_password == false && !loadingOutstanding && backendBaseUrl.isNotBlank(),
+                enabled = profile != null && profile?.must_change_password == false && !loadingOutstanding && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
                 onClick = {
                     loadingOutstanding = true
                     outstandingStatus = "Loading outstanding readings…"
                     scope.launch {
                         try {
                             val token = sessions.accessToken() ?: error("Session expired")
-                            outstandingConsumers = ApiClient.create(backendBaseUrl).create(OutstandingReadingsApi::class.java)
-                                .listOutstanding("Bearer $token", periodId)
+                            outstandingConsumers = if (SupabaseConfiguration.isConfigured()) {
+                                val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                ApiClient.create(SupabaseConfiguration.projectUrl)
+                                    .create(SupabaseReadingQueryApi::class.java)
+                                    .listOutstanding(SupabaseConfiguration.anonKey, "Bearer $token",
+                                        associationFilter = "eq.$associationId", periodFilter = "eq.$periodId")
+                            } else {
+                                ApiClient.create(backendBaseUrl).create(OutstandingReadingsApi::class.java)
+                                    .listOutstanding("Bearer $token", periodId)
+                            }
                             outstandingStatus = "Found ${outstandingConsumers.size} outstanding readings in this period."
                         } catch (_: Exception) {
                             outstandingStatus = "Could not load outstanding readings. Check period selection and reading.view permission."
