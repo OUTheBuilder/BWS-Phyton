@@ -1172,7 +1172,7 @@ private fun MeterReaderLocalScreen(
                                 newRoleName = ""
                                 staffStatus = if (requestedRoleName.equals("Treasurer", ignoreCase = true)) {
                                     "Created Treasurer role with recommended payment permissions preselected. Review and save the permissions below."
-                                } else "Created role ${createdRole.name}. Assign its permissions below before assigning staff."
+                                } else "Created role $requestedRoleName. Assign its permissions below before assigning staff."
                             } catch (_: Exception) {
                                 staffStatus = "Could not create role. Check for duplicate role names and association admin access."
                             } finally { creatingRole = false }
