@@ -306,4 +306,14 @@ Before using the panel, the first Association Admin must be securely provisioned
 
 ## Remaining work
 
-Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
+The Supabase connection is still a partial integration, not a production deployment. The next tasks are:
+
+1. Bootstrap the first barangay, associations, and Association Admin account safely; add an association selector for users who belong to multiple associations.
+2. Complete the meter-reader workflow: download assignments/routes, show device approval status, implement offline reading corrections and approval UI, and test duplicate submissions across multiple devices.
+3. Complete billing: configure rate plans, generate bills automatically after the final reading, deliver consumer notifications, and provide bill printing.
+4. Complete payment operations: proof-image viewing for treasurers, receipt numbering and official receipt output, Bluetooth printer testing, and full reconciliation/partial-payment tests.
+5. Add scheduled overdue flags and automatic penalty processing; add the approved disconnection queue and physical execution screens.
+6. Complete staff and consumer account recovery, association settings, announcements deletion moderation, notifications/push delivery, and audit-history screens.
+7. Execute all reviewed migrations in Supabase, deploy the Edge Functions, and run cross-association RLS/security tests with separate test users before real data is entered.
+
+**Deployment status:** migrations 001–021 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
