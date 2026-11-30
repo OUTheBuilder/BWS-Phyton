@@ -4,8 +4,7 @@ import ph.barangaywatersystem.data.SessionStore
 
 /**
  * Supabase-backed sign-in/session adapter. No password is persisted.
- * It deliberately refuses ambiguous multi-association sessions until an
- * explicit association selector is implemented in the app UI.
+ * Multi-association accounts must explicitly select an active association.
  */
 data class SupabaseLoginResult(
     val profile: StaffProfile,
@@ -131,7 +130,9 @@ class SupabaseSessionRepository(
             SupabaseConfiguration.anonKey, "Bearer ${auth.access_token}",
             userIdFilter = "eq.${user.id}"
         )
+        val previousSelection = sessions.associationId()
         val associationId = memberships.singleOrNull()?.association_id
+            ?: previousSelection?.takeIf { selected -> memberships.any { it.association_id == selected } }
         sessions.saveSupabaseSession(
             auth.access_token, auth.refresh_token, user.id, email, associationId
         )
