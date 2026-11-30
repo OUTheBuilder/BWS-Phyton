@@ -92,6 +92,20 @@ The Android client sends its queued submissions to this function with the user's
 
 The Phase 5 SQL and Edge Function are committed to GitHub but have not been run or deployed in the live Supabase project. The database migration has not been validated against a live PostgreSQL instance. Do not use real consumer data until the migration and cross-association tests pass.
 
+
+## Phase 6: reading correction workflow
+
+Migration: `migrations/202611300006_phase6_reading_corrections.sql`
+
+Adds two authenticated database RPCs:
+
+- `request_meter_reading_correction`: records the old value, proposed value, reason, actor, edit number, and timestamps. The original meter reader can apply up to three corrections directly while they have not moved on to another consumer. Further corrections, or corrections after the reader has submitted a later reading in the same billing period, are held as `PENDING`.
+- `review_meter_reading_correction`: only a user with `meter.reading.correct.approve` may approve or reject a pending request. A user cannot approve their own correction. Approval checks that the reading still has the expected old value to prevent overwriting a newer change.
+
+The RPCs preserve the correction history in `reading_corrections` and add actor-attributed events to `reading_sync_events`. They are callable with the authenticated user's JWT; clients must not update reading rows directly.
+
+Before testing, grant `meter.reading.correct` to meter-reader roles and `meter.reading.correct.approve` only to Association Admins or explicitly authorized approvers. The Phase 6 SQL is committed but has not been executed or validated against the live Supabase database.
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
