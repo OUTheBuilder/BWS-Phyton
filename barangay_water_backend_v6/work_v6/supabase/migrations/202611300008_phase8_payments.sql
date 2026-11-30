@@ -126,7 +126,7 @@ begin
      p_client_transaction_id is null then
     raise exception 'Use GCash or Maya and provide a valid amount and transaction ID' using errcode='22023';
   end if;
-  select consumer_id into v_profile_consumer from public.user_profiles where id=v_actor;
+  select consumer_id into v_profile_consumer from public.user_profiles where id=v_actor and is_active;
   if v_profile_consumer is distinct from p_consumer_id and
      not public.has_association_permission(p_association_id,'payment.electronic.submit') then
     raise exception 'Consumers may submit only their own payment proof' using errcode='42501';
@@ -139,8 +139,9 @@ begin
     and association_id=p_association_id and consumer_id=p_consumer_id) then
     raise exception 'Bill does not belong to this consumer and association' using errcode='22023';
   end if;
-  if p_proof_storage_path is not null and split_part(p_proof_storage_path,'/',1)<>p_association_id::text then
-    raise exception 'Payment proof must be stored under this association folder' using errcode='22023';
+  if p_proof_storage_path is not null and (split_part(p_proof_storage_path,'/',1)<>p_association_id::text or
+     split_part(p_proof_storage_path,'/',2)<>p_consumer_id::text) then
+    raise exception 'Payment proof must be stored under the matching association and consumer folders' using errcode='22023';
   end if;
 
   select * into v_existing from public.payments where client_transaction_id=p_client_transaction_id for update;
