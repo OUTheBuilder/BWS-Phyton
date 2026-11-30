@@ -265,7 +265,7 @@ Adds security-invoker views for outstanding bills (including allocations and pen
 
 Migration: `migrations/202611300018_phase18_payment_review_allocation.sql`
 
-Adds a treasurer RPC that verifies a pending electronic payment and allocates it to the bill selected in the review panel, checking that the bill belongs to the same consumer and association. The Android treasurer panel now uses Supabase RPCs for cash collection and electronic-payment verification, and produces a digital receipt text with the payment ID and responsible user. A separate numbered/official receipt series and proof-image viewing are still not complete.
+Adds a treasurer RPC that verifies a pending electronic payment and allocates it to the bill selected in the review panel, checking that the bill belongs to the same consumer and association. The Android treasurer panel now uses Supabase RPCs for cash collection and electronic-payment verification, and produces a digital receipt text with the payment ID and responsible user. A separate numbered/official receipt series is still not complete. The Android treasurer screen downloads payment screenshots from the private Supabase Storage bucket using the caller's authenticated session.
 
 
 
