@@ -2,6 +2,7 @@
 -- Object key convention: <association_uuid>/<entity_uuid>/<filename>
 -- Requires Phase 1-3 migrations.
 insert into public.permissions(code, description) values
+ ('staff.account.create','Create staff accounts in an association'),
  ('consumer.read','View consumer records'),
  ('consumer.manage','Create and update consumer records'),
  ('consumer.selfie.upload','Upload consumer selfie images'),
