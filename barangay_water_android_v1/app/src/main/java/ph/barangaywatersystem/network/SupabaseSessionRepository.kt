@@ -43,7 +43,7 @@ class SupabaseSessionRepository(
         val associationId = memberships.singleOrNull()?.association_id
         sessions.saveSupabaseSession(
             auth.access_token, auth.refresh_token, user.id,
-            row.username?.takeIf { it.isNotBlank() } ?: user.email ?: user.id,
+            user.email ?: row.username ?: user.id,
             associationId
         )
         return row.toStaffProfile(associationId)
@@ -91,6 +91,42 @@ class SupabaseSessionRepository(
                 associationId
             )
         }
+        return row.toStaffProfile(associationId)
+    }
+
+    suspend fun changePassword(currentPassword: String, newPassword: String): StaffProfile {
+        require(newPassword.length >= 12) { "Use a password with at least 12 characters." }
+        val email = sessions.username()?.takeIf { it.contains("@") }
+            ?: error("Your session does not contain the sign-in email. Sign in again.")
+        val client = api()
+        // Re-authenticate so the current-password field is genuinely checked.
+        val auth = client.signIn(
+            SupabaseConfiguration.anonKey,
+            SupabasePasswordGrantRequest(email, currentPassword)
+        )
+        client.updatePassword(
+            SupabaseConfiguration.anonKey,
+            "Bearer ${auth.access_token}",
+            SupabasePasswordUpdateRequest(newPassword)
+        )
+        client.markInitialPasswordChanged(
+            SupabaseConfiguration.anonKey,
+            "Bearer ${auth.access_token}"
+        )
+        val user = auth.user
+        val rows = client.getProfile(
+            SupabaseConfiguration.anonKey, "Bearer ${auth.access_token}",
+            userIdFilter = "eq.${user.id}"
+        )
+        val row = rows.singleOrNull() ?: error("Profile could not be reloaded.")
+        val memberships = client.getActiveMemberships(
+            SupabaseConfiguration.anonKey, "Bearer ${auth.access_token}",
+            userIdFilter = "eq.${user.id}"
+        )
+        val associationId = memberships.singleOrNull()?.association_id
+        sessions.saveSupabaseSession(
+            auth.access_token, auth.refresh_token, user.id, email, associationId
+        )
         return row.toStaffProfile(associationId)
     }
 
