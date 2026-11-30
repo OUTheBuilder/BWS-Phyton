@@ -87,7 +87,7 @@ class SupabaseSessionRepository(
         if (auth != null) {
             sessions.saveSupabaseSession(
                 auth.access_token, auth.refresh_token, user.id,
-                row.username?.takeIf { it.isNotBlank() } ?: user.email ?: user.id,
+                user.email ?: row.username ?: user.id,
                 associationId
             )
         }
