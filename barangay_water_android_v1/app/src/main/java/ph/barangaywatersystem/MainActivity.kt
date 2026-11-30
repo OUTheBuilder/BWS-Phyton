@@ -78,6 +78,7 @@ import ph.barangaywatersystem.network.SaveSupabasePaymentSettingsRequest
 import ph.barangaywatersystem.network.SupabasePaymentOperationsApi
 import ph.barangaywatersystem.network.SupabaseConsumerPortalApi
 import ph.barangaywatersystem.network.SupabaseConsumerProvisioningApi
+import ph.barangaywatersystem.network.SupabaseConsumerManagementApi
 import ph.barangaywatersystem.network.ProvisionSupabaseConsumerRequest
 import ph.barangaywatersystem.network.SupabaseConsumerOnlinePaymentRequest
 import ph.barangaywatersystem.network.SupabaseStorageApi
@@ -867,6 +868,10 @@ private fun MeterReaderLocalScreen(
                                     createdConsumerForLogin = null
                                     consumerLoginUsername = created.login_email
                                     consumerLoginStatus = "Consumer record and login created. Print the account slip now."
+                                    consumers = ApiClient.create(SupabaseConfiguration.projectUrl)
+                                        .create(SupabaseConsumerManagementApi::class.java)
+                                        .listConsumers(SupabaseConfiguration.anonKey,"Bearer $token",associationFilter="eq.$associationId")
+                                        .map { it.toConsumerRecord() }
                                     consumerAccountSlip = "BARANGAY WATER SYSTEM\\nCONSUMER ACCOUNT SLIP\\nAssociation ID: $associationId\\nAccount number: ${created.account_number}\\nUsername / login email: ${created.login_email}\\nTemporary password: ${created.temporary_password}\\n\\nChange this password after your first login. Keep this slip private."
                                     createConsumerStatus = "Created consumer ${created.account_number} and generated an initial login."
                                 } else {
@@ -1017,17 +1022,25 @@ private fun MeterReaderLocalScreen(
         }
         Text("Association consumers", style = MaterialTheme.typography.titleMedium)
         Button(
-            enabled = profile != null && profile?.must_change_password == false && !loadingConsumers && backendBaseUrl.isNotBlank(),
+            enabled = profile != null && profile?.must_change_password == false && !loadingConsumers && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
             onClick = {
                 loadingConsumers = true
                 consumerStatus = "Loading consumers…"
                 scope.launch {
                     try {
                         val token = sessions.accessToken() ?: error("Session expired")
-                        val result = ApiClient.create(backendBaseUrl).create(ConsumerApi::class.java)
-                            .listConsumers("Bearer $token", limit = 100)
-                        consumers = result.items
-                        consumerStatus = "Loaded ${result.items.size} consumer records from your association."
+                        if (SupabaseConfiguration.isConfigured()) {
+                            val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                            consumers = ApiClient.create(SupabaseConfiguration.projectUrl)
+                                .create(SupabaseConsumerManagementApi::class.java)
+                                .listConsumers(SupabaseConfiguration.anonKey,"Bearer $token",associationFilter="eq.$associationId")
+                                .map { it.toConsumerRecord() }
+                        } else {
+                            val result = ApiClient.create(backendBaseUrl).create(ConsumerApi::class.java)
+                                .listConsumers("Bearer $token", limit = 100)
+                            consumers = result.items
+                        }
+                        consumerStatus = "Loaded ${consumers.size} consumer records from your association."
                     } catch (_: Exception) {
                         consumerStatus = "Could not load consumer records. Confirm your account has consumer.view permission and the backend is reachable."
                     } finally { loadingConsumers = false }
