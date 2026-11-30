@@ -66,6 +66,8 @@ import ph.barangaywatersystem.network.PendingOnlinePaymentRecord
 import ph.barangaywatersystem.network.CashPaymentRequest
 import ph.barangaywatersystem.network.OnlinePaymentEntryRequest
 import ph.barangaywatersystem.network.PaymentVerificationRequest
+import ph.barangaywatersystem.network.SupabaseConfiguration
+import ph.barangaywatersystem.network.SupabaseSessionRepository
 import ph.barangaywatersystem.sync.SyncWorker
 import org.json.JSONArray
 import org.json.JSONObject
@@ -526,15 +528,19 @@ private fun MeterReaderLocalScreen(
                 OutlinedTextField(currentPassword, { currentPassword = it }, label = { Text("Current / temporary password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(newPassword, { newPassword = it }, label = { Text("New password (at least 12 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(confirmPassword, { confirmPassword = it }, label = { Text("Confirm new password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Button(enabled = !changingPassword && currentPassword.isNotEmpty() && newPassword.length >= 12 && newPassword == confirmPassword && newPassword != currentPassword && backendBaseUrl.isNotBlank(), onClick = {
+                Button(enabled = !changingPassword && currentPassword.isNotEmpty() && newPassword.length >= 12 && newPassword == confirmPassword && newPassword != currentPassword && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()), onClick = {
                     changingPassword = true
                     passwordStatus = "Updating password…"
                     scope.launch {
                         try {
-                            val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
-                            val token = sessions.accessToken() ?: error("Session expired")
-                            api.changePassword("Bearer $token", PasswordChangeRequest(currentPassword, newPassword))
-                            profile = api.me("Bearer $token")
+                            if (SupabaseConfiguration.isConfigured()) {
+                                profile = SupabaseSessionRepository(sessions).changePassword(currentPassword, newPassword)
+                            } else {
+                                val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
+                                val token = sessions.accessToken() ?: error("Session expired")
+                                api.changePassword("Bearer $token", PasswordChangeRequest(currentPassword, newPassword))
+                                profile = api.me("Bearer $token")
+                            }
                             currentPassword = ""; newPassword = ""; confirmPassword = ""
                             passwordStatus = "Password changed. You can now use the app."
                         } catch (e: Exception) {
