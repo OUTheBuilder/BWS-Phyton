@@ -33,7 +33,7 @@ fun SupabaseRouteAssignmentPanel(associationId:String,accessToken:String) {
     var staff by remember { mutableStateOf<List<SupabaseRouteStaff>>(emptyList()) }
     var consumers by remember { mutableStateOf<List<SupabaseRouteConsumer>>(emptyList()) }
     var selectedReader by remember { mutableStateOf("") }
-    var selectedConsumers by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedRoute by remember { mutableStateOf<List<String>>(emptyList()) }
     var search by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Load staff and consumers to assign an ordered route.") }
     var busy by remember { mutableStateOf(false) }
@@ -66,12 +66,30 @@ fun SupabaseRouteAssignmentPanel(associationId:String,accessToken:String) {
             }
         }
         OutlinedTextField(search,{search=it},label={Text("Search consumers by account or name")},modifier=Modifier.fillMaxWidth())
-        Text("${selectedConsumers.size} consumers selected. Selection order is account-number order.",style=MaterialTheme.typography.bodySmall)
+        Text("${selectedRoute.size} consumers selected. Tap them in your preferred reading order; use arrows to adjust the order.",style=MaterialTheme.typography.bodySmall)
+        selectedRoute.forEachIndexed { index, id ->
+            val selected = consumers.firstOrNull { it.id == id }
+            if (selected != null) {
+                Row(modifier=Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+                    Text("${index+1}. ${selected.account_number} · ${selected.first_name} ${selected.last_name}",modifier=Modifier.weight(1f))
+                    OutlinedButton(enabled=index>0,onClick={
+                        val next=selectedRoute.toMutableList()
+                        val swap=next[index-1];next[index-1]=next[index];next[index]=swap
+                        selectedRoute=next
+                    }) { Text("↑") }
+                    OutlinedButton(enabled=index<selectedRoute.lastIndex,onClick={
+                        val next=selectedRoute.toMutableList()
+                        val swap=next[index+1];next[index+1]=next[index];next[index]=swap
+                        selectedRoute=next
+                    }) { Text("↓") }
+                }
+            }
+        }
         LazyColumn(modifier=Modifier.height(300.dp),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             items(filtered,key={it.id}) { consumer ->
                 Row(modifier=Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                    Checkbox(checked=consumer.id in selectedConsumers,onCheckedChange={checked->
-                        selectedConsumers=if(checked) selectedConsumers+consumer.id else selectedConsumers-consumer.id
+                    Checkbox(checked=consumer.id in selectedRoute,onCheckedChange={checked->
+                        selectedRoute=if(checked) selectedRoute+consumer.id else selectedRoute-consumer.id
                     })
                     Column(Modifier.padding(top=10.dp)) {
                         Text("${consumer.account_number} · ${consumer.first_name} ${consumer.last_name}")
@@ -79,12 +97,11 @@ fun SupabaseRouteAssignmentPanel(associationId:String,accessToken:String) {
                 }
             }
         }
-        Button(enabled=!busy && selectedReader.isNotBlank() && selectedConsumers.isNotEmpty(),onClick={
+        Button(enabled=!busy && selectedReader.isNotBlank() && selectedRoute.isNotEmpty(),onClick={
             scope.launch {
                 busy=true
                 try {
-                    val ordered=consumers.filter { it.id in selectedConsumers }.sortedBy { it.account_number }.map { it.id }
-                    val count=api.assignRoute(anon,bearer,AssignReaderRouteRequest(associationId,selectedReader,ordered))
+                    val count=api.assignRoute(anon,bearer,AssignReaderRouteRequest(associationId,selectedReader,selectedRoute))
                     status="Assigned ${count} consumers to the selected reader. Their outstanding list will follow this route order."
                 } catch(_:Exception) { status="Route assignment failed. Confirm reading.assignment.manage permission and selected reader membership." }
                 finally { busy=false }
