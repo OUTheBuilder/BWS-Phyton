@@ -74,6 +74,9 @@ import ph.barangaywatersystem.network.RecordSupabaseCashPaymentRequest
 import ph.barangaywatersystem.network.ReviewSupabaseElectronicPaymentForBillRequest
 import ph.barangaywatersystem.network.SaveSupabasePaymentSettingsRequest
 import ph.barangaywatersystem.network.SupabasePaymentOperationsApi
+import ph.barangaywatersystem.network.SupabaseConsumerPortalApi
+import ph.barangaywatersystem.network.SupabaseConsumerOnlinePaymentRequest
+import ph.barangaywatersystem.network.SupabaseStorageApi
 import ph.barangaywatersystem.sync.SyncWorker
 import org.json.JSONArray
 import org.json.JSONObject
@@ -579,7 +582,7 @@ private fun MeterReaderLocalScreen(
         if (profile?.account_type == "consumer") {
             Text("My water account", style = MaterialTheme.typography.titleMedium)
             Button(
-                enabled = !loadingConsumerPortal && !profile!!.must_change_password && backendBaseUrl.isNotBlank(),
+                enabled = !loadingConsumerPortal && !profile!!.must_change_password && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     loadingConsumerPortal = true
@@ -587,14 +590,27 @@ private fun MeterReaderLocalScreen(
                     scope.launch {
                         try {
                             val token = sessions.accessToken() ?: error("Session expired")
-                            val api = ApiClient.create(backendBaseUrl).create(ConsumerPortalApi::class.java)
-                            consumerPortalProfile = api.profile("Bearer $token")
-                            consumerPortalBills = api.bills("Bearer $token").items
-                            consumerPortalReadings = api.readings("Bearer $token").items
-                            val paymentAccounts = api.paymentAccounts("Bearer $token")
-                            consumerPortalGcash = paymentAccounts.gcash_number
-                            consumerPortalMaya = paymentAccounts.maya_number
-                            consumerPortalPayments = api.paymentHistory("Bearer $token").items
+                            if (SupabaseConfiguration.isConfigured()) {
+                                val consumerId = profile?.consumer_id ?: error("No consumer record is linked to this login.")
+                                val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseConsumerPortalApi::class.java)
+                                consumerPortalProfile = api.getConsumerProfile(SupabaseConfiguration.anonKey,"Bearer $token",
+                                    consumerFilter = "eq.$consumerId").singleOrNull() ?: error("Consumer profile was not found.")
+                                consumerPortalBills = api.getBills(SupabaseConfiguration.anonKey,"Bearer $token")
+                                consumerPortalReadings = api.getReadings(SupabaseConfiguration.anonKey,"Bearer $token")
+                                val paymentAccounts = api.getPaymentAccounts(SupabaseConfiguration.anonKey,"Bearer $token").firstOrNull()
+                                consumerPortalGcash = paymentAccounts?.gcash_number
+                                consumerPortalMaya = paymentAccounts?.maya_number
+                                consumerPortalPayments = api.getPaymentHistory(SupabaseConfiguration.anonKey,"Bearer $token")
+                            } else {
+                                val api = ApiClient.create(backendBaseUrl).create(ConsumerPortalApi::class.java)
+                                consumerPortalProfile = api.profile("Bearer $token")
+                                consumerPortalBills = api.bills("Bearer $token").items
+                                consumerPortalReadings = api.readings("Bearer $token").items
+                                val paymentAccounts = api.paymentAccounts("Bearer $token")
+                                consumerPortalGcash = paymentAccounts.gcash_number
+                                consumerPortalMaya = paymentAccounts.maya_number
+                                consumerPortalPayments = api.paymentHistory("Bearer $token").items
+                            }
                             consumerPortalStatus = "Account information refreshed."
                         } catch (_: Exception) {
                             consumerPortalStatus = "Could not load your account. Check your connection or ask your association administrator for assistance."
