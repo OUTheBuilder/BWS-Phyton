@@ -45,6 +45,46 @@ class SessionStore(context: Context) {
 
     fun username(): String? = preferences.getString(KEY_USERNAME, null)
 
+    /** Supabase refresh token, encrypted independently with Android Keystore AES-GCM. */
+    fun saveSupabaseSession(accessToken: String, refreshToken: String, userId: String, username: String, associationId: String?) {
+        require(accessToken.isNotBlank() && refreshToken.isNotBlank() && userId.isNotBlank())
+        val access = encrypt(accessToken)
+        val refresh = encrypt(refreshToken)
+        preferences.edit()
+            .putString(KEY_TOKEN, Base64.encodeToString(access.first, Base64.NO_WRAP))
+            .putString(KEY_IV, Base64.encodeToString(access.second, Base64.NO_WRAP))
+            .putString(KEY_REFRESH_TOKEN, Base64.encodeToString(refresh.first, Base64.NO_WRAP))
+            .putString(KEY_REFRESH_IV, Base64.encodeToString(refresh.second, Base64.NO_WRAP))
+            .putString(KEY_USER_ID, userId)
+            .putString(KEY_USERNAME, username)
+            .putString(KEY_ASSOCIATION_ID, associationId)
+            .remove(KEY_DEVICE_ID)
+            .apply()
+    }
+
+    fun refreshToken(): String? = decryptStored(KEY_REFRESH_TOKEN, KEY_REFRESH_IV)
+    fun userId(): String? = preferences.getString(KEY_USER_ID, null)
+    fun associationId(): String? = preferences.getString(KEY_ASSOCIATION_ID, null)
+    fun deviceId(): String? = preferences.getString(KEY_DEVICE_ID, null)
+
+    fun saveDeviceId(value: String) {
+        require(value.isNotBlank())
+        preferences.edit().putString(KEY_DEVICE_ID, value).apply()
+    }
+
+    private fun decryptStored(cipherKey: String, ivKey: String): String? {
+        val cipherText = preferences.getString(cipherKey, null) ?: return null
+        val iv = preferences.getString(ivKey, null) ?: return null
+        return try {
+            val cipher = Cipher.getInstance(TRANSFORMATION)
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
+            String(cipher.doFinal(Base64.decode(cipherText, Base64.NO_WRAP)), Charsets.UTF_8)
+        } catch (_: Exception) {
+            clear()
+            null
+        }
+    }
+
     /** HTTPS API endpoint configured by the device owner; blank means backend is not configured. */
     fun apiBaseUrl(): String = preferences.getString(KEY_API_BASE_URL, "").orEmpty()
 
@@ -62,7 +102,8 @@ class SessionStore(context: Context) {
     }
 
     fun clear() {
-        preferences.edit().remove(KEY_TOKEN).remove(KEY_IV).remove(KEY_USERNAME).apply()
+        preferences.edit().remove(KEY_TOKEN).remove(KEY_IV).remove(KEY_REFRESH_TOKEN).remove(KEY_REFRESH_IV)
+            .remove(KEY_USER_ID).remove(KEY_ASSOCIATION_ID).remove(KEY_DEVICE_ID).remove(KEY_USERNAME).apply()
     }
 
     private fun encrypt(value: String): Pair<ByteArray, ByteArray> {
@@ -94,6 +135,11 @@ class SessionStore(context: Context) {
         const val KEY_TOKEN = "encrypted_access_token"
         const val KEY_IV = "access_token_iv"
         const val KEY_USERNAME = "staff_username"
+        const val KEY_REFRESH_TOKEN = "encrypted_refresh_token"
+        const val KEY_REFRESH_IV = "refresh_token_iv"
+        const val KEY_USER_ID = "supabase_user_id"
+        const val KEY_ASSOCIATION_ID = "supabase_association_id"
+        const val KEY_DEVICE_ID = "supabase_reading_device_id"
         const val KEY_API_BASE_URL = "api_base_url"
         const val KEY_DEVICE_KEY = "reading_device_key"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
