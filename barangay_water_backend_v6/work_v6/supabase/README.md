@@ -186,9 +186,9 @@ Creates association-scoped announcements, consumer comments, staff replies, comm
 - Comment deletion is a request-and-review workflow. The requester cannot approve their own request; the comment is hidden while pending and either restored or deleted after review.
 - Each user can read only their own notification inbox and mark their own notification as read.
 
-Android contract: `barangay_water_android_v1/app/src/main/java/ph/barangaywatersystem/network/SupabaseCommunityApi.kt`. It includes feed, comments, replies, notification reads, and authenticated RPC methods. This is an API contract, not yet connected to the visible Compose screens or tested in a device build.
+Android contract: `barangay_water_android_v1/app/src/main/java/ph/barangaywatersystem/network/SupabaseCommunityApi.kt`. It includes feed, comments, replies, notification reads, and authenticated RPC methods. The Compose workspace now includes a community panel for publishing announcements, consumer comments, staff replies and notification reads. Comment deletion request/review RPC contracts are available but their moderation controls are not yet in the screen. This UI has not been field-tested.
 
-Grant `announcement.manage`, `announcement.reply`, and `announcement.comment.moderate` to the intended association roles. The Phase 11 migration and Android interface are committed but have not been executed/deployed or tested against the live Supabase project. The current consumer-comment policy expects consumer profiles to have active association membership as well as a linked consumer profile; ensure provisioning creates that membership.
+Grant `announcement.manage` to publishers, `announcement.reply` to staff who handle comments, `announcement.comment.moderate` to staff who may request comment deletion, and `announcement.comment.delete.approve` only to Association Admins who approve/reject deletion requests. The Phase 11 migration and Android interface are committed but have not been executed/deployed or tested against the live Supabase project. The current consumer-comment policy expects consumer profiles to have active association membership as well as a linked consumer profile; ensure provisioning creates that membership.
 
 
 
