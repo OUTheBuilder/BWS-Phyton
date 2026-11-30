@@ -292,6 +292,18 @@ Never place the service-role key in the Android app. The Android consumer regist
 The Edge Function is committed but has not been deployed or tested against the live project. Before production, verify the Auth email policy, private Storage policy, duplicate account handling, password slip printing, and consumer first-login password change using test accounts.
 
 
+
+## Phase 21: staff provisioning, association roles and permissions
+
+Migration: `migrations/202611300021_phase21_staff_role_admin.sql`
+
+Creates a standard Association Admin role for each association and grants its management permissions. Adds permission-checked RPCs to create association roles, replace a role's permission codes, and deactivate a staff member's membership in one association without deleting their global Auth account. Adds a scoped staff directory view that is visible only to callers with `staff.account.create`.
+
+The Android staff-management panel now uses Supabase for association roles, permission catalogs, role permission updates, staff listing, and association-specific deactivation. New staff accounts are provisioned through the existing `provision-staff` Edge Function with a generated login email and temporary password; the app displays those credentials once on the printed staff slip.
+
+Before using the panel, the first Association Admin must be securely provisioned and assigned to the association's seeded `Association Admin` role. The admin role must be reviewed, and permissions should be tested with separate test users. The migration and UI are committed but not applied or tested against the live project.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
