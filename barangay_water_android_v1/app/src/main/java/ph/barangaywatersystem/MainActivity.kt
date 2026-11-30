@@ -27,6 +27,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import ph.barangaywatersystem.data.AppDatabase
 import ph.barangaywatersystem.data.ReadingDao
 import ph.barangaywatersystem.data.ReadingEntity
@@ -700,22 +702,46 @@ private fun MeterReaderLocalScreen(
                                 scope.launch {
                                     try {
                                         val token = sessions.accessToken() ?: error("Session expired")
-                                        val api = ApiClient.create(backendBaseUrl).create(ConsumerPortalApi::class.java)
-                                        val response = api.submitOnlinePayment("Bearer $token", ConsumerOnlinePaymentRequest(
-                                            bill_id = bill.bill_id,
-                                            amount = consumerPaymentAmount,
-                                            method = consumerOnlineMethod,
-                                            transaction_reference = consumerTransactionReference.trim(),
-                                            proof_image_base64 = consumerPaymentProofBase64,
-                                            proof_content_type = consumerPaymentProofContentType
-                                        ))
+                                        if (SupabaseConfiguration.isConfigured()) {
+                                            val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                            val consumerId = consumerPortalProfile?.consumer_id ?: profile?.consumer_id ?: error("Consumer profile missing.")
+                                            val transactionId = UUID.randomUUID().toString()
+                                            var proofPath: String? = null
+                                            if (!consumerPaymentProofBase64.isNullOrBlank()) {
+                                                val contentType = consumerPaymentProofContentType ?: "image/jpeg"
+                                                require(contentType in setOf("image/jpeg","image/png","image/webp")) { "Unsupported payment screenshot type." }
+                                                val bytes = Base64.decode(consumerPaymentProofBase64, Base64.DEFAULT)
+                                                require(bytes.isNotEmpty() && bytes.size <= 8 * 1024 * 1024) { "Payment screenshot must be smaller than 8 MB." }
+                                                val extension = when(contentType) { "image/png" -> "png"; "image/webp" -> "webp"; else -> "jpg" }
+                                                proofPath = "$associationId/$consumerId/$transactionId.$extension"
+                                                ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseStorageApi::class.java)
+                                                    .uploadPrivateObject(SupabaseConfiguration.anonKey,"Bearer $token",contentType,
+                                                        "payment-proofs",proofPath!!,bytes.toRequestBody(contentType.toMediaType()))
+                                            }
+                                            val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseConsumerPortalApi::class.java)
+                                            val result = api.submitElectronicPayment(SupabaseConfiguration.anonKey,"Bearer $token",
+                                                SupabaseConsumerOnlinePaymentRequest(associationId,consumerId,bill.bill_id,consumerPaymentAmount,
+                                                    consumerOnlineMethod,consumerTransactionReference.trim(),proofPath,transactionId))
+                                            consumerPortalPayments = api.getPaymentHistory(SupabaseConfiguration.anonKey,"Bearer $token")
+                                            consumerPortalStatus = "Payment submitted with status ${result["status"] ?: "pending"}. The treasurer must verify the transfer."
+                                        } else {
+                                            val api = ApiClient.create(backendBaseUrl).create(ConsumerPortalApi::class.java)
+                                            val response = api.submitOnlinePayment("Bearer $token", ConsumerOnlinePaymentRequest(
+                                                bill_id = bill.bill_id,
+                                                amount = consumerPaymentAmount,
+                                                method = consumerOnlineMethod,
+                                                transaction_reference = consumerTransactionReference.trim(),
+                                                proof_image_base64 = consumerPaymentProofBase64,
+                                                proof_content_type = consumerPaymentProofContentType
+                                            ))
+                                            consumerPortalPayments = api.paymentHistory("Bearer $token").items
+                                            consumerPortalStatus = response.message
+                                        }
                                         consumerTransactionReference = ""
                                         consumerPaymentProofBase64 = null
                                         consumerPaymentProofContentType = null
                                         consumerPaymentProofStatus = "Payment screenshot is optional; transaction reference is required."
                                         selectedConsumerBill = null
-                                        consumerPortalPayments = api.paymentHistory("Bearer $token").items
-                                        consumerPortalStatus = response.message
                                     } catch (_: Exception) {
                                         consumerPortalStatus = "Payment submission failed. Check the amount, transaction reference, and connection."
                                     } finally { submittingConsumerOnlinePayment = false }
