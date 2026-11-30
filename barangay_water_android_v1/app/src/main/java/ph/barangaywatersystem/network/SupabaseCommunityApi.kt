@@ -58,6 +58,9 @@ data class PublishAnnouncementRequest(
 data class PostAnnouncementCommentRequest(val p_announcement_id: String, val p_comment: String)
 data class ReplyAnnouncementCommentRequest(val p_comment_id: String, val p_reply: String)
 data class MarkNotificationReadRequest(val p_notification_id: String)
+data class RecordCommentViewRequest(val p_comment_id: String)
+data class RequestCommentDeletionRequest(val p_comment_id: String, val p_reason: String)
+data class ReviewCommentDeletionRequest(val p_request_id: String, val p_approve: Boolean, val p_note: String? = null)
 
 /** Uses the caller JWT; RLS and database RPC permissions enforce association scope. */
 interface SupabaseCommunityApi {
@@ -118,6 +121,27 @@ interface SupabaseCommunityApi {
         @Header("Authorization") bearerToken: String,
         @Body request: ReplyAnnouncementCommentRequest
     ): String
+
+    @POST("rest/v1/rpc/record_announcement_comment_view")
+    suspend fun recordCommentView(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Body request: RecordCommentViewRequest
+    )
+
+    @POST("rest/v1/rpc/request_announcement_comment_deletion")
+    suspend fun requestCommentDeletion(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Body request: RequestCommentDeletionRequest
+    ): String
+
+    @POST("rest/v1/rpc/review_announcement_comment_deletion")
+    suspend fun reviewCommentDeletion(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Body request: ReviewCommentDeletionRequest
+    ): Map<String, Any?>
 
     @POST("rest/v1/rpc/mark_notification_read")
     suspend fun markNotificationRead(
