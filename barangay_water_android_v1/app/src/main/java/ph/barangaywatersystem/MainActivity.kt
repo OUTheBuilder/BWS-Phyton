@@ -563,6 +563,14 @@ private fun MeterReaderLocalScreen(
             }) { Text("Sign out") }
         }
 
+        if (profile != null && SupabaseConfiguration.isConfigured() && !sessions.associationId().isNullOrBlank() && !profile!!.must_change_password) {
+            SupabaseCommunityPanel(
+                associationId = sessions.associationId()!!,
+                accessToken = sessions.accessToken().orEmpty(),
+                accountType = profile!!.account_type
+            )
+        }
+
         if (profile?.account_type == "consumer") {
             Text("My water account", style = MaterialTheme.typography.titleMedium)
             Button(
