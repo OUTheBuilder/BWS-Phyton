@@ -31,6 +31,9 @@ data class CompleteReadingRequest(
     val p_note: String? = null
 )
 
+data class SupabaseRouteStaff(val id:String,val username:String,val first_name:String,val last_name:String,val role:String?)
+data class SupabaseRouteConsumer(val id:String,val account_number:String,val first_name:String,val last_name:String,val status:String)
+
 data class SupabaseReadingSchedule(
     val id:String,val schedule_name:String,val day_of_month:Int?,val interval_days:Int?,
     val starts_on:String,val is_active:Boolean,val updated_at:String
@@ -38,6 +41,21 @@ data class SupabaseReadingSchedule(
 
 /** Authenticated RPCs for association schedules, ordered reader routes and reading requests. */
 interface SupabaseReadingManagementApi {
+    @GET("rest/v1/association_staff_directory")
+    suspend fun listRouteStaff(
+        @Header("apikey") anonKey:String,@Header("Authorization") bearerToken:String,
+        @Query("select") select:String = "id,username,first_name,last_name,role",
+        @Query("association_id") associationFilter:String,@Query("order") order:String = "first_name.asc"
+    ):List<SupabaseRouteStaff>
+
+    @GET("rest/v1/consumers")
+    suspend fun listRouteConsumers(
+        @Header("apikey") anonKey:String,@Header("Authorization") bearerToken:String,
+        @Query("select") select:String = "id,account_number,first_name,last_name,status",
+        @Query("association_id") associationFilter:String,@Query("status") statusFilter:String = "eq.active",
+        @Query("order") order:String = "account_number.asc"
+    ):List<SupabaseRouteConsumer>
+
     @GET("rest/v1/association_reading_schedules")
     suspend fun listSchedules(
         @Header("apikey") anonKey:String,@Header("Authorization") bearerToken:String,
