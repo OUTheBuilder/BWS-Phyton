@@ -55,7 +55,7 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 
   // Only an authorized association administrator (or platform administrator) may provision staff.
-  const { data: allowed, error: permissionError } = await admin.rpc(
+  const { data: allowed, error: permissionError } = await callerClient.rpc(
     "has_association_permission",
     { target_association: associationId, required_permission: "staff.account.create" },
   );
