@@ -1281,9 +1281,10 @@ private fun MeterReaderLocalScreen(
                     OutlinedTextField(newStaffLastName, { newStaffLastName = it }, label = { Text("Last name *") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Button(
                         enabled = !creatingStaff && newStaffUsername.trim().length >= 4 &&
-                            newStaffPassword.length >= 12 && newStaffFirstName.isNotBlank() &&
-                            newStaffLastName.isNotBlank() && selectedStaffRoleId.isNotBlank() &&
-                            backendBaseUrl.isNotBlank(),
+                            (SupabaseConfiguration.isConfigured() || newStaffPassword.length >= 12) &&
+                            newStaffFirstName.isNotBlank() && newStaffLastName.isNotBlank() &&
+                            selectedStaffRoleId.isNotBlank() &&
+                            (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
                         modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             creatingStaff = true
