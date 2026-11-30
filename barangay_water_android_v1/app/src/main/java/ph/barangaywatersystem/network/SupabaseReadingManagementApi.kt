@@ -1,6 +1,8 @@
 package ph.barangaywatersystem.network
 
 import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Query
 import retrofit2.http.Header
 import retrofit2.http.POST
 
@@ -29,8 +31,20 @@ data class CompleteReadingRequest(
     val p_note: String? = null
 )
 
+data class SupabaseReadingSchedule(
+    val id:String,val schedule_name:String,val day_of_month:Int?,val interval_days:Int?,
+    val starts_on:String,val is_active:Boolean,val updated_at:String
+)
+
 /** Authenticated RPCs for association schedules, ordered reader routes and reading requests. */
 interface SupabaseReadingManagementApi {
+    @GET("rest/v1/association_reading_schedules")
+    suspend fun listSchedules(
+        @Header("apikey") anonKey:String,@Header("Authorization") bearerToken:String,
+        @Query("select") select:String = "id,schedule_name,day_of_month,interval_days,starts_on,is_active,updated_at",
+        @Query("association_id") associationFilter:String,@Query("order") order:String = "updated_at.desc"
+    ):List<SupabaseReadingSchedule>
+
     @POST("rest/v1/rpc/save_association_reading_schedule")
     suspend fun saveSchedule(
         @Header("apikey") anonKey: String,
