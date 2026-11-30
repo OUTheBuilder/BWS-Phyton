@@ -79,6 +79,11 @@ import ph.barangaywatersystem.network.SupabasePaymentOperationsApi
 import ph.barangaywatersystem.network.SupabaseConsumerPortalApi
 import ph.barangaywatersystem.network.SupabaseConsumerProvisioningApi
 import ph.barangaywatersystem.network.SupabaseConsumerManagementApi
+import ph.barangaywatersystem.network.SupabaseStaffManagementApi
+import ph.barangaywatersystem.network.CreateSupabaseRoleRequest
+import ph.barangaywatersystem.network.ReplaceSupabaseRolePermissionsRequest
+import ph.barangaywatersystem.network.DeactivateSupabaseStaffRequest
+import ph.barangaywatersystem.network.ProvisionSupabaseStaffRequest
 import ph.barangaywatersystem.network.ProvisionSupabaseConsumerRequest
 import ph.barangaywatersystem.network.SupabaseConsumerOnlinePaymentRequest
 import ph.barangaywatersystem.network.SupabaseStorageApi
@@ -1091,7 +1096,7 @@ private fun MeterReaderLocalScreen(
                 }
             }
         }
-        if (profile?.account_type == "association_admin") {
+        if (profile?.account_type == "association_admin" || profile?.account_type == "staff" || profile?.account_type == "platform_admin") {
             Divider()
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
@@ -1103,10 +1108,18 @@ private fun MeterReaderLocalScreen(
                         scope.launch {
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
-                                val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
-                                val associationId = profile?.association_id ?: error("No association assigned")
-                                associationRoles = api.listRoles("Bearer $token", associationId).filter { it.name != "Association Admin" }
-                                associationStaff = api.listStaff("Bearer $token")
+                                val associationId = sessions.associationId() ?: profile?.association_id ?: error("No association assigned")
+                                if (SupabaseConfiguration.isConfigured()) {
+                                    val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseStaffManagementApi::class.java)
+                                    associationRoles = api.listRoles(SupabaseConfiguration.anonKey,"Bearer $token",associationFilter="eq.$associationId")
+                                        .filter { it.name != "Association Admin" }.map { AssociationRoleRecord(it.id,it.name) }
+                                    associationStaff = api.listStaff(SupabaseConfiguration.anonKey,"Bearer $token",associationFilter="eq.$associationId")
+                                        .map { it.toAssociationStaffRecord() }
+                                } else {
+                                    val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
+                                    associationRoles = api.listRoles("Bearer $token", associationId).filter { it.name != "Association Admin" }
+                                    associationStaff = api.listStaff("Bearer $token")
+                                }
                                 if (selectedStaffRoleId.isBlank()) selectedStaffRoleId = associationRoles.firstOrNull()?.id.orEmpty()
                                 staffStatus = "Loaded ${associationRoles.size} roles and ${associationStaff.size} staff accounts."
                             } catch (_: Exception) {
@@ -1128,7 +1141,7 @@ private fun MeterReaderLocalScreen(
                     singleLine = true
                 )
                 Button(
-                    enabled = !creatingRole && newRoleName.trim().length >= 2 && backendBaseUrl.isNotBlank(),
+                    enabled = !creatingRole && newRoleName.trim().length >= 2 && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
                     modifier = Modifier.fillMaxWidth(),
                     onClick = {
                         creatingRole = true
@@ -1136,12 +1149,22 @@ private fun MeterReaderLocalScreen(
                             try {
                                 val token = sessions.accessToken() ?: error("Session expired")
                                 val associationId = profile?.association_id ?: error("No association assigned")
-                                val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
                                 val requestedRoleName = newRoleName.trim()
-                                val createdRole = api.createRole("Bearer $token", associationId, AssociationRoleCreateRequest(requestedRoleName))
-                                associationRoles = api.listRoles("Bearer $token", associationId).filter { it.name != "Association Admin" }
-                                selectedStaffRoleId = createdRole.id
-                                permissionCatalog = api.permissionCatalog("Bearer $token")
+                                if (SupabaseConfiguration.isConfigured()) {
+                                    val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseStaffManagementApi::class.java)
+                                    api.createRole(SupabaseConfiguration.anonKey,"Bearer $token",CreateSupabaseRoleRequest(associationId,requestedRoleName))
+                                    associationRoles = api.listRoles(SupabaseConfiguration.anonKey,"Bearer $token",associationFilter="eq.$associationId")
+                                        .filter { it.name != "Association Admin" }.map { AssociationRoleRecord(it.id,it.name) }
+                                    permissionCatalog = api.permissionCatalog(SupabaseConfiguration.anonKey,"Bearer $token")
+                                        .map { PermissionCatalogItem(it.code,it.description) }
+                                } else {
+                                    val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
+                                    val createdRole = api.createRole("Bearer $token", associationId, AssociationRoleCreateRequest(requestedRoleName))
+                                    associationRoles = api.listRoles("Bearer $token", associationId).filter { it.name != "Association Admin" }
+                                    permissionCatalog = api.permissionCatalog("Bearer $token")
+                                    selectedStaffRoleId = createdRole.id
+                                }
+                                selectedStaffRoleId = associationRoles.firstOrNull { it.name.equals(requestedRoleName,true) }?.id ?: selectedStaffRoleId
                                 selectedRolePermissions = if (requestedRoleName.equals("Treasurer", ignoreCase = true)) {
                                     setOf("consumer.view", "billing.view", "payment.view", "payment.record",
                                         "payment.verify", "payment.settings.manage", "audit.view")
@@ -1169,9 +1192,18 @@ private fun MeterReaderLocalScreen(
                                 scope.launch {
                                     try {
                                         val token = sessions.accessToken() ?: error("Session expired")
-                                        val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
-                                        permissionCatalog = api.permissionCatalog("Bearer $token")
-                                        selectedRolePermissions = api.getRolePermissions("Bearer $token", role.id).permission_codes.toSet()
+                                        if (SupabaseConfiguration.isConfigured()) {
+                                            val associationId = sessions.associationId() ?: error("No association assigned")
+                                            val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseStaffManagementApi::class.java)
+                                            permissionCatalog = api.permissionCatalog(SupabaseConfiguration.anonKey,"Bearer $token")
+                                                .map { PermissionCatalogItem(it.code,it.description) }
+                                            selectedRolePermissions = api.getRolePermissions(SupabaseConfiguration.anonKey,"Bearer $token",roleFilter="eq.${role.id}")
+                                                .mapNotNull { it.permissions?.code }.toSet()
+                                        } else {
+                                            val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
+                                            permissionCatalog = api.permissionCatalog("Bearer $token")
+                                            selectedRolePermissions = api.getRolePermissions("Bearer $token", role.id).permission_codes.toSet()
+                                        }
                                     } catch (_: Exception) {
                                         staffStatus = "Could not load permissions for ${role.name}. Check the backend and association admin access."
                                     } finally { loadingRolePermissions = false }
@@ -1217,12 +1249,16 @@ private fun MeterReaderLocalScreen(
                                         scope.launch {
                                             try {
                                                 val token = sessions.accessToken() ?: error("Session expired")
-                                                val api = ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
-                                                api.replaceRolePermissions(
-                                                    "Bearer $token",
-                                                    selectedStaffRoleId,
-                                                    RolePermissionUpdateRequest(selectedRolePermissions.toList().sorted())
-                                                )
+                                                if (SupabaseConfiguration.isConfigured()) {
+                                                    val associationId = sessions.associationId() ?: error("No association assigned")
+                                                    ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseStaffManagementApi::class.java)
+                                                        .replaceRolePermissions(SupabaseConfiguration.anonKey,"Bearer $token",
+                                                            ReplaceSupabaseRolePermissionsRequest(associationId,selectedStaffRoleId,selectedRolePermissions.toList().sorted()))
+                                                } else {
+                                                    ApiClient.create(backendBaseUrl).create(StaffApi::class.java)
+                                                        .replaceRolePermissions("Bearer $token",selectedStaffRoleId,
+                                                            RolePermissionUpdateRequest(selectedRolePermissions.toList().sorted()))
+                                                }
                                                 staffStatus = "Role permissions saved. All staff assigned this role now follow the updated permissions."
                                             } catch (_: Exception) {
                                                 staffStatus = "Could not save role permissions. The association admin account may lack permission or the connection failed."
