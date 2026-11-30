@@ -218,6 +218,26 @@ Android API contract: `barangay_water_android_v1/app/src/main/java/ph/barangaywa
 The Phase 13 migration and Android API contract are committed but have not been executed or tested against the live project.
 
 
+
+## Phase 14: initial password completion
+
+Migration: `migrations/202611300014_phase14_password_completion.sql`
+
+The app changes the password through Supabase Auth after re-authenticating with the current password. The migration adds a narrowly scoped RPC that clears `user_profiles.must_change_password` only for the authenticated user's own active profile.
+
+## Android Supabase authentication and offline sync integration
+
+The Android project now contains:
+- `SupabaseAuthApi.kt` and `SupabaseSessionRepository.kt`: Supabase email/password sign-in, profile and active-association lookup, refresh-token restoration, initial password update, and reader-device enrollment.
+- `SessionStore.kt`: encrypted access and refresh tokens using Android Keystore AES-GCM, plus user, association, and device context.
+- `AppDatabase.kt` version 5 and `ReadingEntity.kt`: each new outbox row stores its association UUID and enrolled device UUID.
+- `SyncWorker.kt`: Supabase Edge Function synchronization using the user's JWT; it uploads optional meter photographs to the private Storage bucket first and sends the resulting storage path, not image bytes, to the reading RPC.
+
+The reader must first be provisioned in Supabase, have the correct association role/permissions and consumer route assignment, sign in with their Supabase email, request device enrollment, and wait for an administrator to approve the device. A reading saved before the new association/device context is available cannot be synchronized through the Supabase path.
+
+Important integration boundary: the large existing Compose workspace still contains legacy FastAPI calls for consumer management, billing-period/outstanding-consumer loading, payment settings and operations, and other staff screens. Only authentication/session restore, initial password change, device enrollment request, and the outbox sync path have been switched to Supabase so far. The older API screens are not yet Supabase-connected. The app build has not yet been confirmed successful by GitHub Actions, and no APK is ready to install from this change set until that build passes.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
