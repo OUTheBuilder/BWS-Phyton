@@ -364,9 +364,13 @@ private fun MeterReaderLocalScreen(
         val savedToken = sessions.accessToken()
         if (savedToken != null && profile == null) {
             try {
-                val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
-                profile = api.me("Bearer $savedToken")
-                loginMessage = "Restored protected staff session."
+                if (SupabaseConfiguration.isConfigured()) {
+                    profile = SupabaseSessionRepository(sessions).restoreSession()
+                } else {
+                    val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
+                    profile = api.me("Bearer $savedToken")
+                }
+                loginMessage = if (profile == null) "Please sign in again." else "Restored protected session."
             } catch (_: Exception) {
                 sessions.clear()
                 loginMessage = "Saved session expired or could not be verified. Please sign in again."
@@ -439,7 +443,7 @@ private fun MeterReaderLocalScreen(
             Text("Staff sign-in", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
                 value = username, onValueChange = { username = it },
-                label = { Text("Staff username") }, modifier = Modifier.fillMaxWidth(),
+                label = { Text(if (SupabaseConfiguration.isConfigured()) "Supabase account email" else "Staff username") }, modifier = Modifier.fillMaxWidth(),
                 singleLine = true
             )
             OutlinedTextField(
@@ -448,17 +452,22 @@ private fun MeterReaderLocalScreen(
                 singleLine = true
             )
             Button(
-                enabled = !loggingIn && username.isNotBlank() && password.isNotEmpty() && backendBaseUrl.isNotBlank(),
+                enabled = !loggingIn && username.isNotBlank() && password.isNotEmpty() && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
                 onClick = {
                     loggingIn = true
                     loginMessage = "Signing in…"
                     scope.launch {
                         try {
-                            val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
-                            val token = api.login(username.trim(), password)
-                            val bearer = "Bearer ${token.access_token}"
-                            val staff = api.me(bearer)
-                            sessions.save(token.access_token, staff.username)
+                            val staff = if (SupabaseConfiguration.isConfigured()) {
+                                SupabaseSessionRepository(sessions).signIn(username.trim(), password)
+                            } else {
+                                val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
+                                val token = api.login(username.trim(), password)
+                                val bearer = "Bearer ${token.access_token}"
+                                val legacyStaff = api.me(bearer)
+                                sessions.save(token.access_token, legacyStaff.username)
+                                legacyStaff
+                            }
                             profile = staff
                             password = ""
                             loginMessage = if (token.must_change_password || staff.must_change_password) {
@@ -475,8 +484,10 @@ private fun MeterReaderLocalScreen(
                 }
             ) { Text(if (loggingIn) "Signing in…" else "Sign in") }
             Text(
-                if (backendBaseUrl.isBlank()) {
-                    "Backend URL is not configured in this build. Local sample mode remains available."
+                if (SupabaseConfiguration.isConfigured()) {
+                    "Sign-in uses the configured Supabase project."
+                } else if (backendBaseUrl.isBlank()) {
+                    "Supabase is not configured in this build. Enter an HTTPS FastAPI URL or use local sample mode."
                 } else loginMessage,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -485,22 +496,21 @@ private fun MeterReaderLocalScreen(
             Text("Association: ${profile?.association_id ?: "Not assigned"}")
             if (profile?.account_type != "consumer") {
             Button(
-                enabled = !enrolling && !profile!!.must_change_password && backendBaseUrl.isNotBlank(),
+                enabled = !enrolling && !profile!!.must_change_password && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
                 onClick = {
                     enrolling = true
                     deviceStatus = "Requesting device enrollment…"
                     scope.launch {
                         try {
-                            val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
-                            val token = sessions.accessToken() ?: error("Session expired")
-                            val response = api.enrollDevice(
-                                "Bearer $token",
-                                DeviceEnrollRequest(
-                                    device_key = sessions.deviceKey(),
-                                    device_name = "${Build.MANUFACTURER} ${Build.MODEL}".take(80)
-                                )
-                            )
-                            deviceStatus = "Device status: ${response.status}. ${response.message}"
+                            if (SupabaseConfiguration.isConfigured()) {
+                                val deviceId = SupabaseSessionRepository(sessions).requestDeviceEnrollment()
+                                deviceStatus = "Device enrollment submitted. Device ID: $deviceId. An association administrator must approve it before synchronization."
+                            } else {
+                                val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
+                                val token = sessions.accessToken() ?: error("Session expired")
+                                val response = api.enrollDevice("Bearer $token", DeviceEnrollRequest(device_key = sessions.deviceKey(), device_name = "${Build.MANUFACTURER} ${Build.MODEL}".take(80)))
+                                deviceStatus = "Device status: ${response.status}. ${response.message}"
+                            }
                         } catch (e: Exception) {
                             deviceStatus = "Enrollment request failed. Check connection and sign-in; no enrollment was confirmed."
                         } finally {
