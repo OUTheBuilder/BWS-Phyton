@@ -9,10 +9,13 @@ select
  c.first_name,
  c.last_name,
  c.address,
- c.sitio_purok
+ c.sitio_purok,
+ a.route_order
 from public.consumers c
 join public.billing_periods bp
  on bp.association_id=c.association_id and bp.status in ('open','reading')
+left join public.reader_consumer_assignments a
+ on a.association_id=c.association_id and a.consumer_id=c.id and a.reader_user_id=auth.uid()
 left join public.meter_readings mr
  on mr.association_id=c.association_id
  and mr.consumer_id=c.id
