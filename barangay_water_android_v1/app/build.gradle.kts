@@ -15,6 +15,8 @@ android {
         versionCode = 1
         versionName = "0.1.0"
         buildConfigField("String", "BWS_API_BASE_URL", "\"${providers.gradleProperty("BWS_API_BASE_URL").orElse("").get()}\"")
+        buildConfigField("String", "BWS_SUPABASE_URL", "\"${providers.gradleProperty("BWS_SUPABASE_URL").orElse("").get()}\"")
+        buildConfigField("String", "BWS_SUPABASE_ANON_KEY", "\"${providers.gradleProperty("BWS_SUPABASE_ANON_KEY").orElse("").get()}\"")
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
