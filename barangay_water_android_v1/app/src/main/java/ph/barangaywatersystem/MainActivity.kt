@@ -1449,22 +1449,48 @@ private fun MeterReaderLocalScreen(
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
-                                            val recorded = api.recordCashPayment("Bearer $token", CashPaymentRequest(bill.consumer_id, bill.bill_id, paymentAmount))
-                                            val receipt = api.getReceipt("Bearer $token", recorded.payment_id)
-                                            paymentReceiptText = buildString {
-                                                appendLine(receipt.association_name)
-                                                appendLine("OFFICIAL PAYMENT RECEIPT")
-                                                appendLine("Receipt: ${receipt.receipt_number}")
-                                                appendLine("Consumer: ${receipt.consumer_name}")
-                                                appendLine("Account: ${receipt.account_number}")
-                                                appendLine("Amount: PHP ${receipt.amount}")
-                                                appendLine("Method: ${receipt.method.uppercase()}")
-                                                appendLine("Status: ${receipt.status.uppercase()}")
-                                                appendLine("Recorded by: ${receipt.recorded_by}")
-                                                receipt.allocations.forEach { appendLine("Bill ${it.period_code}: PHP ${it.amount_applied}") }
+                                            if (SupabaseConfiguration.isConfigured()) {
+                                                val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                                val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabasePaymentOperationsApi::class.java)
+                                                val recorded = api.recordCashPayment(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                    RecordSupabaseCashPaymentRequest(associationId,bill.consumer_id,bill.bill_id,paymentAmount,
+                                                        UUID.randomUUID().toString(),"Cash collected in the meter-reader/treasurer app"))
+                                                val paymentId = recorded["payment_id"]?.toString() ?: error("Server did not return a payment ID.")
+                                                paymentReceiptText = buildString {
+                                                    appendLine("BARANGAY WATER SYSTEM")
+                                                    appendLine("DIGITAL CASH PAYMENT RECEIPT")
+                                                    appendLine("Payment ID: $paymentId")
+                                                    appendLine("Consumer: ${bill.consumer_name}")
+                                                    appendLine("Account: ${bill.account_number}")
+                                                    appendLine("Amount: PHP $paymentAmount")
+                                                    appendLine("Method: CASH")
+                                                    appendLine("Status: VERIFIED")
+                                                    appendLine("Recorded by: ${sessions.username().orEmpty()}")
+                                                    appendLine("Bill ID: ${bill.bill_id}")
+                                                }
+                                                outstandingBills = api.outstandingBills(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                    associationFilter = "eq.$associationId").map { x ->
+                                                    OutstandingBillRecord(x.bill_id,x.consumer_id,x.account_number,x.consumer_name,x.billing_period_id,
+                                                        x.total_amount,x.amount_paid,x.balance,x.due_at,x.status)
+                                                }
+                                            } else {
+                                                val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
+                                                val recorded = api.recordCashPayment("Bearer $token", CashPaymentRequest(bill.consumer_id, bill.bill_id, paymentAmount))
+                                                val receipt = api.getReceipt("Bearer $token", recorded.payment_id)
+                                                paymentReceiptText = buildString {
+                                                    appendLine(receipt.association_name)
+                                                    appendLine("OFFICIAL PAYMENT RECEIPT")
+                                                    appendLine("Receipt: ${receipt.receipt_number}")
+                                                    appendLine("Consumer: ${receipt.consumer_name}")
+                                                    appendLine("Account: ${receipt.account_number}")
+                                                    appendLine("Amount: PHP ${receipt.amount}")
+                                                    appendLine("Method: ${receipt.method.uppercase()}")
+                                                    appendLine("Status: ${receipt.status.uppercase()}")
+                                                    appendLine("Recorded by: ${receipt.recorded_by}")
+                                                    receipt.allocations.forEach { appendLine("Bill ${it.period_code}: PHP ${it.amount_applied}") }
+                                                }
+                                                outstandingBills = api.outstandingBills("Bearer $token").items
                                             }
-                                            outstandingBills = api.outstandingBills("Bearer $token").items
                                             selectedPaymentBill = null
                                             paymentAmount = ""
                                             paymentOperationsStatus = "Cash payment recorded. Digital receipt generated and bill balance updated."
