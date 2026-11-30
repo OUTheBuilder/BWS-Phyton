@@ -53,6 +53,14 @@ data class SubmitSupabaseElectronicPaymentRequest(
     val p_client_transaction_id: String
 )
 
+data class ReviewSupabaseElectronicPaymentForBillRequest(
+    val p_payment_id: String,
+    val p_bill_id: String?,
+    val p_approve: Boolean,
+    val p_note: String?,
+    val p_amount_to_apply: String? = null
+)
+
 data class ReviewSupabaseElectronicPaymentRequest(
     val p_payment_id: String,
     val p_approve: Boolean,
@@ -91,6 +99,13 @@ interface SupabasePaymentOperationsApi {
         @Header("apikey") anonKey: String,
         @Header("Authorization") bearerToken: String,
         @Body request: ReviewSupabaseElectronicPaymentRequest
+    ): Map<String, Any?>
+
+    @POST("rest/v1/rpc/review_electronic_payment_for_bill")
+    suspend fun reviewElectronicPaymentForBill(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Body request: ReviewSupabaseElectronicPaymentForBillRequest
     ): Map<String, Any?>
 
     @POST("rest/v1/rpc/submit_electronic_payment")
