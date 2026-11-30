@@ -101,13 +101,25 @@ alter table public.user_notifications enable row level security;
 create policy announcements_tenant_read on public.announcements for select to authenticated
  using(public.is_association_member(association_id) or public.has_platform_role());
 create policy announcement_comments_tenant_read on public.announcement_comments for select to authenticated
- using(public.is_association_member(association_id) or public.has_platform_role());
+ using(
+  public.has_platform_role()
+  or public.has_association_permission(association_id,'announcement.reply')
+  or exists(select 1 from public.user_profiles p
+    where p.id=auth.uid() and p.consumer_id=announcement_comments.consumer_id and p.is_active)
+ );
 create policy announcement_replies_tenant_read on public.announcement_comment_replies for select to authenticated
- using(public.is_association_member(association_id) or public.has_platform_role());
+ using(
+  public.has_platform_role()
+  or public.has_association_permission(association_id,'announcement.reply')
+  or exists(select 1 from public.announcement_comments c
+    join public.user_profiles p on p.consumer_id=c.consumer_id
+    where c.association_id=announcement_comment_replies.association_id
+      and c.id=announcement_comment_replies.comment_id and p.id=auth.uid() and p.is_active)
+ );
 create policy announcement_events_tenant_read on public.announcement_comment_events for select to authenticated
- using(public.is_association_member(association_id) or public.has_platform_role());
+ using(public.has_platform_role() or public.has_association_permission(association_id,'announcement.reply'));
 create policy announcement_delete_requests_tenant_read on public.announcement_comment_delete_requests for select to authenticated
- using(public.is_association_member(association_id) or public.has_platform_role());
+ using(public.has_platform_role() or public.has_association_permission(association_id,'announcement.comment.delete.approve'));
 create policy notifications_recipient_read on public.user_notifications for select to authenticated
  using(recipient_user_id=auth.uid() or public.has_platform_role());
 
