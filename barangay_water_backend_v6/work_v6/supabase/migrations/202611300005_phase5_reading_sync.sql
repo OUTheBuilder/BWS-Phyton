@@ -105,7 +105,8 @@ begin
       billing_period_id,meter_reader_user_id,device_id,previous_reading,current_reading,
       device_captured_at,initial_current_reading,local_edit_history,photo_storage_path,comment,status)
     values(v_client_id,v_association,v_consumer,v_period,v_actor,v_device,v_previous,v_current,
-      v_captured,v_current,coalesce(v_item->'local_edit_history','[]'::jsonb),
+      v_captured,coalesce(nullif(v_item->>'initial_current_reading','')::numeric(14,3),v_current),
+      coalesce(v_item->'local_edit_history','[]'::jsonb),
       nullif(v_item->>'photo_storage_path',''),nullif(v_item->>'comment',''),'RECEIVED')
     returning id into v_submission_id;
 
