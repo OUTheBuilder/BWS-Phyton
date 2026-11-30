@@ -4,10 +4,12 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.PATCH
 import retrofit2.http.Query
 
 data class SupabasePasswordGrantRequest(val email: String, val password: String)
 data class SupabaseRefreshGrantRequest(val refresh_token: String)
+data class SupabasePasswordUpdateRequest(val password: String)
 data class SupabaseAuthUser(val id: String, val email: String?)
 data class SupabaseAuthSession(
     val access_token: String,
@@ -47,6 +49,19 @@ interface SupabaseAuthApi {
         @Header("apikey") anonKey: String,
         @Body request: SupabaseRefreshGrantRequest
     ): SupabaseAuthSession
+
+    @PATCH("auth/v1/user")
+    suspend fun updatePassword(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Body request: SupabasePasswordUpdateRequest
+    ): SupabaseAuthUser
+
+    @POST("rest/v1/rpc/mark_initial_password_changed")
+    suspend fun markInitialPasswordChanged(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String
+    )
 
     @GET("auth/v1/user")
     suspend fun currentUser(
