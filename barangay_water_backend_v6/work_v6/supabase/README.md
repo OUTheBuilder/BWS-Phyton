@@ -187,6 +187,21 @@ Android contract: `barangay_water_android_v1/app/src/main/java/ph/barangaywaters
 Grant `announcement.manage`, `announcement.reply`, and `announcement.comment.moderate` to the intended association roles. The Phase 11 migration and Android interface are committed but have not been executed/deployed or tested against the live Supabase project. The current consumer-comment policy expects consumer profiles to have active association membership as well as a linked consumer profile; ensure provisioning creates that membership.
 
 
+
+## Phase 12: reading schedules, route assignment and reading requests
+
+Migration: `migrations/202611300012_phase12_reading_schedules_routes.sql`
+
+Adds:
+- Association-configured monthly-day or interval reading schedules.
+- Ordered reader routes, with each route assignment restricted to active consumers and an active association reader.
+- Treasurer/authorized staff reading requests for a whole task or a specific consumer.
+- In-app notifications to association members who have the `meter.reading.submit` permission.
+- Completion recording by an authorized meter reader.
+
+Grant `reading.schedule.manage`, `reading.assignment.manage`, and `reading.request` to the appropriate association roles. A route can be replaced by submitting its new ordered consumer list. The migration is committed but has not been executed or tested against the live Supabase project. Schedule storage is implemented; an external scheduler/notification delivery service is still required to create recurring tasks automatically. In-app notifications are stored in the notification inbox; push delivery is not configured yet.
+
+
 ## Remaining work
 
 Next: implement atomic offline reading synchronization and correction approval workflows; then billing generation, payment recording/verification, overdue/disconnection approvals, consumer announcements/comments, and audit-safe operations. Finally connect Android login, role panels, storage uploads and offline sync, and perform cross-association security tests.
