@@ -97,7 +97,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { error: profileError } = await admin.from("user_profiles").insert({
-    id: userId, username: accountNumber, first_name: firstName, middle_name: middleName,
+    id: userId, username: loginEmail, first_name: firstName, middle_name: middleName,
     last_name: lastName, account_type: "consumer", consumer_id: consumerId,
     is_active: true, must_change_password: true,
   });
