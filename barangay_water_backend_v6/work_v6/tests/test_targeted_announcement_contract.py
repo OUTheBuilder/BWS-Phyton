@@ -28,3 +28,12 @@ def test_targeted_rpc_is_not_executable_by_anonymous_users():
     sql = MIGRATION.read_text(encoding="utf-8")
     assert "revoke all on function public.publish_targeted_association_announcement(uuid,text,text,uuid[],timestamptz) from public,anon" in sql
     assert "grant execute on function public.publish_targeted_association_announcement(uuid,text,text,uuid[],timestamptz) to authenticated" in sql
+
+
+def test_android_panel_exposes_targeted_announcement_publish():
+    api = (ROOT.parent.parent / "barangay_water_android_v1" / "app" / "src" / "main" / "java" / "ph" / "barangaywatersystem" / "network" / "SupabaseCommunityApi.kt").read_text(encoding="utf-8")
+    panel = (ROOT.parent.parent / "barangay_water_android_v1" / "app" / "src" / "main" / "java" / "ph" / "barangaywatersystem" / "SupabaseCommunityPanel.kt").read_text(encoding="utf-8")
+    assert "publish_targeted_association_announcement" in api
+    assert "PublishTargetedAnnouncementRequest" in api
+    assert "Publish to selected consumers" in panel
+    assert "p_recipient_user_ids" in api
