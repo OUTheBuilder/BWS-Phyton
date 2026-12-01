@@ -60,6 +60,10 @@ data class PublishAnnouncementRequest(
     val p_body: String,
     val p_expires_at: String? = null
 )
+data class PublishTargetedAnnouncementRequest(
+    val p_association_id: String, val p_title: String, val p_body: String,
+    val p_recipient_user_ids: List<String>, val p_expires_at: String? = null
+)
 data class PostAnnouncementCommentRequest(val p_announcement_id: String, val p_comment: String)
 data class ReplyAnnouncementCommentRequest(val p_comment_id: String, val p_reply: String)
 data class MarkNotificationReadRequest(val p_notification_id: String)
@@ -119,6 +123,13 @@ interface SupabaseCommunityApi {
         @Header("apikey") anonKey: String,
         @Header("Authorization") bearerToken: String,
         @Body request: PublishAnnouncementRequest
+    ): String
+
+    @POST("rest/v1/rpc/publish_targeted_association_announcement")
+    suspend fun publishTargetedAnnouncement(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Body request: PublishTargetedAnnouncementRequest
     ): String
 
     @POST("rest/v1/rpc/post_announcement_comment")
