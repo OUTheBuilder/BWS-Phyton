@@ -1,5 +1,12 @@
 package ph.barangaywatersystem
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,6 +50,9 @@ fun SupabasePaymentStaffPanel(associationId: String, accessToken: String) {
     var cashNote by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Refresh to load payment records.") }
     var busy by remember { mutableStateOf(false) }
+    var proofPreview by remember { mutableStateOf<Bitmap?>(null) }
+    var proofStatus by remember { mutableStateOf("") }
+    val storageApi = remember { ApiClient.create(SupabaseConfiguration.projectUrl).create(ph.barangaywatersystem.network.SupabaseStorageApi::class.java) }
 
     fun refresh() {
         scope.launch {
@@ -111,7 +121,31 @@ fun SupabasePaymentStaffPanel(associationId: String, accessToken: String) {
                 Column(Modifier.padding(10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text("${payment.account_number} · ${payment.consumer_name}",style=MaterialTheme.typography.titleSmall)
                     Text("₱${payment.amount} · ${payment.method} · Ref: ${payment.transaction_reference.orEmpty()}")
-                    Text(if(payment.has_proof_image) "Proof image attached (secure review link not yet shown here)." else "No proof image attached.",style=MaterialTheme.typography.bodySmall)
+                    Text(if(payment.has_proof_image) "Private payment proof is available for authorized review." else "No proof image attached.",style=MaterialTheme.typography.bodySmall)
+                    if (payment.has_proof_image && !payment.proof_reference.isNullOrBlank()) {
+                        OutlinedButton(enabled = !busy, onClick = {
+                            scope.launch {
+                                busy = true
+                                proofStatus = "Loading private proof…"
+                                proofPreview = null
+                                try {
+                                    val path = payment.proof_reference.trim().removePrefix("/")
+                                    require(path.startsWith(associationId + "/" + payment.consumer_id + "/")) {
+                                        "Proof path does not match this association and consumer."
+                                    }
+                                    val bytes = storageApi.downloadPrivateObject(
+                                        anon, bearer, "payment-proofs", path
+                                    ).bytes()
+                                    val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                    require(decoded != null) { "The stored proof is not a supported image." }
+                                    proofPreview = decoded
+                                    proofStatus = "Private proof loaded for authorized review."
+                                } catch (_: Exception) {
+                                    proofStatus = "Unable to load proof. Confirm payment.read permission and that the private image exists."
+                                } finally { busy = false }
+                            }
+                        }) { Text("View payment proof") }
+                    }
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                         Button(enabled=!busy,onClick={
                             scope.launch {
@@ -139,5 +173,23 @@ fun SupabasePaymentStaffPanel(associationId: String, accessToken: String) {
                 }
             }
         }
+    }
+    if (proofPreview != null) {
+        AlertDialog(
+            onDismissRequest = { proofPreview = null },
+            title = { Text("Private payment proof") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(proofStatus, style = MaterialTheme.typography.bodySmall)
+                    Image(
+                        bitmap = proofPreview!!.asImageBitmap(),
+                        contentDescription = "Consumer-submitted payment proof",
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { proofPreview = null }) { Text("Close") } }
+        )
     }
 }
