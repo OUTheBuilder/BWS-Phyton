@@ -102,3 +102,19 @@ The repository includes an early Android meter-reading test app with local SQLit
 - The trigger function is `SECURITY DEFINER` with an empty search path and is not executable as a client RPC.
 - Contract tests cover the trigger event, status transition, association/period lookup, and function exposure restrictions. These are source-contract tests, not a live PostgreSQL integration test.
 - Migration: `202612010046_phase46_retry_auto_billing_after_correction_review.sql`.
+
+## Phases 35–43 — Announcement recipients, acknowledgements, and privacy
+
+- Phase 35 creates explicit announcement-recipient status, acknowledgement timestamps, reminder tracking, and recipient seeding for published announcements.
+- Phase 36 adds permission-checked targeted publishing to selected active consumers while keeping the all-consumer publishing RPC backward compatible.
+- Phase 37 delivers twice-daily reminders into the in-app notification inbox using pg_cron (00:00 and 12:00 UTC, equivalent to 08:00 and 20:00 Philippines time). This is in-app delivery; device push delivery still requires a push-provider integration.
+- Phases 38–40 add the authorized recipient directory, acknowledgement report, and Sitio/Purok recipient grouping.
+- Phases 41–43 restrict consumer announcement, comment, and reply visibility to explicitly assigned recipients; staff/platform access is retained through the existing permission checks.
+
+## Phase 47 — RLS auth context performance
+
+- Rewrites nine authenticated SELECT policies to use `(select auth.uid())`, allowing PostgreSQL to evaluate the auth identity once per statement instead of per row.
+- Preserves the existing tenant, consumer-recipient, staff-permission, and platform-role authorization conditions.
+- Contract tests cover the policy set and authorization predicates.
+- The Supabase performance linter no longer reports auth RLS initialization-plan warnings for these policies. One separate multiple-permissive-policy warning remains on the consumers SELECT policies; the policies are intentionally left separate until their combined access behavior is independently reviewed.
+- Migration: `202612010047_phase47_rls_auth_uid_initplan_optimization.sql`.
