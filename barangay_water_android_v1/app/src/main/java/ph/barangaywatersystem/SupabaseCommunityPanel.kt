@@ -30,6 +30,7 @@ import ph.barangaywatersystem.network.PostAnnouncementCommentRequest
 import ph.barangaywatersystem.network.ReplyAnnouncementCommentRequest
 import ph.barangaywatersystem.network.RecordCommentViewRequest
 import ph.barangaywatersystem.network.MarkNotificationReadRequest
+import ph.barangaywatersystem.network.AcknowledgeAnnouncementRequest
 import ph.barangaywatersystem.network.RequestCommentDeletionRequest
 import ph.barangaywatersystem.network.ReviewCommentDeletionRequest
 import ph.barangaywatersystem.network.CommentDeletionRequestDto
@@ -109,6 +110,19 @@ fun SupabaseCommunityPanel(
                             Text(item.title, style = MaterialTheme.typography.titleSmall)
                             Text(item.body, style = MaterialTheme.typography.bodyMedium)
                             Text("Published: ${item.published_at ?: item.created_at}", style = MaterialTheme.typography.bodySmall)
+                            if (consumer) {
+                                OutlinedButton(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            api.acknowledgeAnnouncement(anon, bearer, AcknowledgeAnnouncementRequest(item.id))
+                                            status = "Announcement acknowledged."
+                                        } catch (_: Exception) {
+                                            status = "Acknowledgement failed. Refresh announcements and try again."
+                                        } finally { busy = false }
+                                    }
+                                }) { Text("Acknowledge") }
+                            }
                             if (consumer) {
                                 OutlinedTextField(commentDraft, { commentDraft = it }, label = { Text("Your comment") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
                                 Button(enabled = commentDraft.isNotBlank() && !busy, onClick = {
