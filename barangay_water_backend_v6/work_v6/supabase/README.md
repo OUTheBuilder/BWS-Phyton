@@ -388,3 +388,14 @@ The Supabase connection is still a partial integration, not a production deploym
 7. Execute all reviewed migrations in Supabase, deploy the Edge Functions, and run cross-association RLS/security tests with separate test users before real data is entered.
 
 **Deployment status:** migrations 001–026 and 028–030 are committed to GitHub only. They have not been executed against the live Supabase database. Edge Functions have not been deployed. The Android project has passed selected GitHub Actions debug builds, but no APK has been configured with the project's public anon key or tested against live Supabase. Do not use it for real billing, consumer records, or payments yet.
+
+
+## Phase 44: automatic bill issuance after the final valid reading
+
+Migration: `migrations/202612010044_phase44_automatic_bill_generation_after_final_reading.sql`
+
+An accepted synced meter reading now triggers a database check for the billing period. When every active consumer has a synced reading and there are no pending reading corrections, the database issues any missing bills using the association's active rate plan, creates the bill items, and inserts an in-app notification for each consumer. A unique bill constraint makes retries safe. The migration adds `bill_due_days_after_issue` to association billing settings, defaulting to 14 days and constrained to 1–90 days. If no rate plan exists, bills are not issued; the association must configure one first.
+
+This is a database-triggered workflow, so it also runs when an accepted reading is inserted or corrected through a path that updates the meter-reading row. It does not itself deliver push notifications to devices. Apply the migration after migrations 001–043, then test using a dedicated test association with multiple consumers: verify no bill is issued before the last reading, bills appear immediately after the final valid reading, a pending correction delays issuance, retries do not duplicate bills, and each consumer sees only their own bill notification.
+
+The migration and contract test are committed but have **not** been executed against the live Supabase project. Do not treat automatic billing as live until the migration is applied and the end-to-end test passes.
