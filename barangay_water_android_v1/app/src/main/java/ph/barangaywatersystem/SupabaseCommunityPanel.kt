@@ -30,6 +30,8 @@ import ph.barangaywatersystem.network.PublishAnnouncementRequest
 import ph.barangaywatersystem.network.PublishTargetedAnnouncementRequest
 import ph.barangaywatersystem.network.AnnouncementRecipientDto
 import ph.barangaywatersystem.network.AnnouncementRecipientListRequest
+import ph.barangaywatersystem.network.AnnouncementAcknowledgementDto
+import ph.barangaywatersystem.network.AnnouncementAcknowledgementRequest
 import ph.barangaywatersystem.network.PostAnnouncementCommentRequest
 import ph.barangaywatersystem.network.ReplyAnnouncementCommentRequest
 import ph.barangaywatersystem.network.RecordCommentViewRequest
@@ -56,6 +58,7 @@ fun SupabaseCommunityPanel(
     var body by remember { mutableStateOf("") }
     var recipientOptions by remember { mutableStateOf<List<AnnouncementRecipientDto>>(emptyList()) }
     var selectedRecipientIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var acknowledgementReports by remember { mutableStateOf<Map<String, List<AnnouncementAcknowledgementDto>>>(emptyMap()) }
     var commentDraft by remember { mutableStateOf("") }
     var replyDraft by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Load the association announcements and notifications.") }
@@ -170,6 +173,33 @@ fun SupabaseCommunityPanel(
                             Text(item.title, style = MaterialTheme.typography.titleSmall)
                             Text(item.body, style = MaterialTheme.typography.bodyMedium)
                             Text("Published: ${item.published_at ?: item.created_at}", style = MaterialTheme.typography.bodySmall)
+                            if (!consumer) {
+                                OutlinedButton(enabled = !busy, onClick = {
+                                    scope.launch {
+                                        busy = true
+                                        try {
+                                            val report = api.getAnnouncementAcknowledgements(
+                                                anon, bearer, AnnouncementAcknowledgementRequest(item.id)
+                                            )
+                                            acknowledgementReports = acknowledgementReports + (item.id to report)
+                                            val confirmed = report.count { it.acknowledged_at != null }
+                                            status = "Acknowledgements: $confirmed of ${report.size} recipient(s)."
+                                        } catch (_: Exception) {
+                                            status = "Could not load acknowledgement report. Confirm announcement.manage permission."
+                                        } finally { busy = false }
+                                    }
+                                }) { Text("View acknowledgements") }
+                                acknowledgementReports[item.id]?.let { report ->
+                                    Text("Acknowledged: ${report.count { it.acknowledged_at != null }} / ${report.size}", style = MaterialTheme.typography.bodySmall)
+                                    report.forEach { recipient ->
+                                        Text(
+                                            "${recipient.consumer_name} · ${recipient.account_number} · " +
+                                                (recipient.acknowledged_at?.let { "Acknowledged $it" } ?: "Not yet acknowledged"),
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                }
+                            }
                             if (consumer) {
                                 OutlinedButton(enabled = !busy, onClick = {
                                     scope.launch {
