@@ -2,6 +2,12 @@ package ph.barangaywatersystem
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -52,6 +58,18 @@ fun SupabasePaymentStaffPanel(associationId: String, accessToken: String) {
     var busy by remember { mutableStateOf(false) }
     var proofPreview by remember { mutableStateOf<Bitmap?>(null) }
     var proofStatus by remember { mutableStateOf("") }
+    var receiptText by remember { mutableStateOf("") }
+    var pairedPrinters by remember { mutableStateOf(emptyList<PairedReceiptPrinter>()) }
+    var selectedPrinter by remember { mutableStateOf<String?>(null) }
+    var printingReceipt by remember { mutableStateOf(false) }
+    var receiptStatus by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val bluetoothPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            pairedPrinters = BluetoothReceiptPrinter.pairedPrinters(context)
+            receiptStatus = if (pairedPrinters.isEmpty()) "No paired Bluetooth printer found. Pair one in Android Bluetooth settings." else "Choose a paired printer to print this receipt."
+        } else receiptStatus = "Bluetooth permission denied. The digital receipt remains available."
+    }
     val storageApi = remember { ApiClient.create(SupabaseConfiguration.projectUrl).create(ph.barangaywatersystem.network.SupabaseStorageApi::class.java) }
 
     fun refresh() {
@@ -104,14 +122,59 @@ fun SupabasePaymentStaffPanel(associationId: String, accessToken: String) {
                 scope.launch {
                     busy=true
                     try {
-                        api.recordCashPayment(anon,bearer,RecordSupabaseCashPaymentRequest(
+                        val result = api.recordCashPayment(anon,bearer,RecordSupabaseCashPaymentRequest(
                             associationId,bill.consumer_id,bill.bill_id,cashAmount,UUID.randomUUID().toString(),cashNote.ifBlank{null}))
-                        status="Cash payment recorded under your staff account."
+                        val paymentId = result["payment_id"]?.toString() ?: error("Server did not return a payment ID.")
+                        val officialReceipt = api.getOfficialReceipt(anon,bearer,paymentFilter="eq.$paymentId").firstOrNull()
+                            ?: error("Payment recorded, but the official receipt could not be retrieved. Refresh before retrying.")
+                        receiptText = buildString {
+                            appendLine("BARANGAY WATER SYSTEM")
+                            appendLine("OFFICIAL CASH PAYMENT RECEIPT")
+                            appendLine("Receipt No.: ${officialReceipt.receipt_number}")
+                            appendLine("Consumer: ${bill.consumer_name}")
+                            appendLine("Account: ${bill.account_number}")
+                            appendLine("Amount: PHP $cashAmount")
+                            appendLine("Payment ID: $paymentId")
+                            appendLine("Issued by staff user ID: ${officialReceipt.issued_by_user_id}")
+                            appendLine("Issued: ${officialReceipt.issued_at}")
+                        }
+                        status="Cash payment recorded and official receipt generated."
                         cashAmount="";cashNote="";selectedBill=null;refresh()
                     } catch (_:Exception) { status="Cash payment was not recorded. Confirm payment.cash.record permission and amount." }
                     finally { busy=false }
                 }
             }) { Text("Record cash payment") }
+        }
+
+        if (receiptText.isNotBlank()) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Official digital receipt", style = MaterialTheme.typography.titleMedium)
+                    Text(receiptText, style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(enabled = !busy && !printingReceipt, onClick = {
+                        if (Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                            bluetoothPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+                        } else {
+                            pairedPrinters = BluetoothReceiptPrinter.pairedPrinters(context)
+                            receiptStatus = if (pairedPrinters.isEmpty()) "No paired Bluetooth printer found. Digital receipt is still saved." else "Select a paired printer below."
+                        }
+                    }) { Text("Find Bluetooth receipt printer") }
+                    pairedPrinters.forEach { printer ->
+                        OutlinedButton(onClick = { selectedPrinter = printer.address }) { Text(if (selectedPrinter == printer.address) "✓ ${printer.name}" else printer.name) }
+                    }
+                    if (selectedPrinter != null) Button(enabled = !printingReceipt, onClick = {
+                        printingReceipt = true
+                        scope.launch {
+                            try {
+                                BluetoothReceiptPrinter.printReceipt(context, selectedPrinter!!, receiptText)
+                                receiptStatus = "Receipt sent to the selected Bluetooth printer."
+                            } catch (e: Exception) { receiptStatus = e.message ?: "Could not print receipt. Check pairing, printer power, and paper." }
+                            finally { printingReceipt = false }
+                        }
+                    }) { Text(if (printingReceipt) "Printing…" else "Print official receipt") }
+                    if (receiptStatus.isNotBlank()) Text(receiptStatus, style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
 
         Text("Pending GCash / Maya verification",style=MaterialTheme.typography.titleMedium)
