@@ -121,27 +121,39 @@ fun SupabasePaymentStaffPanel(associationId: String, accessToken: String) {
             Button(enabled=!busy && (cashAmount.toBigDecimalOrNull()?.signum() ?: -1)>0,onClick={
                 scope.launch {
                     busy=true
+                    var paymentRecorded = false
                     try {
                         val result = api.recordCashPayment(anon,bearer,RecordSupabaseCashPaymentRequest(
                             associationId,bill.consumer_id,bill.bill_id,cashAmount,UUID.randomUUID().toString(),cashNote.ifBlank{null}))
-                        val paymentId = result["payment_id"]?.toString() ?: error("Server did not return a payment ID.")
-                        val officialReceipt = api.getOfficialReceipt(anon,bearer,paymentFilter="eq.$paymentId").firstOrNull()
-                            ?: error("Payment recorded, but the official receipt could not be retrieved. Refresh before retrying.")
+                        paymentRecorded = true
+                        val paymentId = result["payment_id"]?.toString()
+                            ?: error("Cash payment was accepted, but the server did not return its payment ID. Check the payment list before retrying.")
+                        val officialReceipt = try {
+                            api.getOfficialReceipt(anon,bearer,paymentFilter="eq.$paymentId").firstOrNull()
+                        } catch (_: Exception) { null }
                         receiptText = buildString {
                             appendLine("BARANGAY WATER SYSTEM")
                             appendLine("OFFICIAL CASH PAYMENT RECEIPT")
-                            appendLine("Receipt No.: ${officialReceipt.receipt_number}")
+                            appendLine("Receipt No.: ${officialReceipt?.receipt_number ?: "Pending retrieval"}")
                             appendLine("Consumer: ${bill.consumer_name}")
                             appendLine("Account: ${bill.account_number}")
                             appendLine("Amount: PHP $cashAmount")
                             appendLine("Payment ID: $paymentId")
-                            appendLine("Issued by staff user ID: ${officialReceipt.issued_by_user_id}")
-                            appendLine("Issued: ${officialReceipt.issued_at}")
+                            if (officialReceipt != null) {
+                                appendLine("Issued by staff user ID: ${officialReceipt.issued_by_user_id}")
+                                appendLine("Issued: ${officialReceipt.issued_at}")
+                            } else {
+                                appendLine("Official receipt details could not be retrieved now.")
+                                appendLine("Keep the payment ID for reference; do not record this payment again.")
+                            }
                         }
-                        status="Cash payment recorded and official receipt generated."
+                        status = if (officialReceipt != null) "Cash payment recorded and official receipt generated."
+                            else "Cash payment recorded. Receipt lookup failed; the payment ID is shown below. Do not record it again."
                         cashAmount="";cashNote="";selectedBill=null;refresh()
-                    } catch (_:Exception) { status="Cash payment was not recorded. Confirm payment.cash.record permission and amount." }
-                    finally { busy=false }
+                    } catch (_:Exception) {
+                        status = if (paymentRecorded) "Cash payment was accepted. Check the payment list and payment ID before retrying."
+                            else "Cash payment was not confirmed. Check payment.cash.record permission, amount, and connection before retrying."
+                    } finally { busy=false }
                 }
             }) { Text("Record cash payment") }
         }
