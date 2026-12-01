@@ -26,6 +26,7 @@ data class SaveBillingSettingsRequest(
     val p_association_id: String,val p_grace_period_days: Int,
     val p_penalty_type: String,val p_penalty_value: String
 )
+data class SaveBillDueDaysRequest(val p_association_id: String,val p_due_days: Int)
 data class GenerateBillsRequest(
     val p_association_id: String,val p_billing_period_id: String,val p_due_at: String
 )
@@ -41,7 +42,7 @@ interface SupabaseBillingManagementApi {
     @GET("rest/v1/association_billing_settings")
     suspend fun getBillingSettings(
         @Header("apikey") anonKey: String,@Header("Authorization") bearerToken: String,
-        @Query("select") select: String = "grace_period_days,penalty_type,penalty_value",
+        @Query("select") select: String = "grace_period_days,penalty_type,penalty_value,bill_due_days_after_issue",
         @Query("association_id") associationFilter: String
     ): List<SupabaseBillingSettings>
 
@@ -62,6 +63,12 @@ interface SupabaseBillingManagementApi {
     suspend fun saveBillingSettings(
         @Header("apikey") anonKey: String,@Header("Authorization") bearerToken: String,
         @Body request: SaveBillingSettingsRequest
+    ): Map<String, Any?>
+
+    @POST("rest/v1/rpc/save_bill_due_days_after_issue")
+    suspend fun saveBillDueDays(
+        @Header("apikey") anonKey: String,@Header("Authorization") bearerToken: String,
+        @Body request: SaveBillDueDaysRequest
     ): Map<String, Any?>
 
     @POST("rest/v1/rpc/generate_bills_for_period")
