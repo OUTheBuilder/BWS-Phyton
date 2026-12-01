@@ -227,7 +227,27 @@ fun SupabasePaymentStaffPanel(associationId: String, accessToken: String) {
                                 busy=true
                                 try {
                                     api.reviewElectronicPayment(anon,bearer,ReviewSupabaseElectronicPaymentRequest(payment.payment_id,true,"Verified by treasurer"))
-                                    status="Payment verified."
+                                    val officialReceipt = try {
+                                        api.getOfficialReceipt(anon,bearer,paymentFilter="eq.${payment.payment_id}").firstOrNull()
+                                    } catch (_: Exception) { null }
+                                    receiptText = buildString {
+                                        appendLine("BARANGAY WATER SYSTEM")
+                                        appendLine("OFFICIAL ELECTRONIC PAYMENT RECEIPT")
+                                        appendLine("Receipt No.: ${officialReceipt?.receipt_number ?: "Pending retrieval"}")
+                                        appendLine("Consumer: ${payment.consumer_name}")
+                                        appendLine("Account: ${payment.account_number}")
+                                        appendLine("Amount: PHP ${payment.amount}")
+                                        appendLine("Payment ID: ${payment.payment_id}")
+                                        if (officialReceipt != null) {
+                                            appendLine("Issued by staff user ID: ${officialReceipt.issued_by_user_id}")
+                                            appendLine("Issued: ${officialReceipt.issued_at}")
+                                        } else {
+                                            appendLine("Official receipt details could not be retrieved now.")
+                                            appendLine("Keep the payment ID for reference; do not verify or record this payment again.")
+                                        }
+                                    }
+                                    status = if (officialReceipt != null) "Electronic payment verified and official receipt retrieved."
+                                        else "Electronic payment verified. Receipt lookup failed; the payment ID is shown below. Do not verify it again."
                                     refresh()
                                 } catch (_:Exception) { status="Could not verify payment. Confirm payment.verify permission and inspect bill allocation." }
                                 finally { busy=false }
