@@ -60,6 +60,8 @@ data class PublishAnnouncementRequest(
     val p_body: String,
     val p_expires_at: String? = null
 )
+data class AnnouncementRecipientDto(val user_id: String, val account_number: String, val full_name: String)
+data class AnnouncementRecipientListRequest(val p_association_id: String)
 data class PublishTargetedAnnouncementRequest(
     val p_association_id: String, val p_title: String, val p_body: String,
     val p_recipient_user_ids: List<String>, val p_expires_at: String? = null
@@ -124,6 +126,13 @@ interface SupabaseCommunityApi {
         @Header("Authorization") bearerToken: String,
         @Body request: PublishAnnouncementRequest
     ): String
+
+    @POST("rest/v1/rpc/list_announcement_recipients")
+    suspend fun getAnnouncementRecipients(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Body request: AnnouncementRecipientListRequest
+    ): List<AnnouncementRecipientDto>
 
     @POST("rest/v1/rpc/publish_targeted_association_announcement")
     suspend fun publishTargetedAnnouncement(
