@@ -58,6 +58,7 @@ fun SupabaseCommunityPanel(
     var body by remember { mutableStateOf("") }
     var recipientOptions by remember { mutableStateOf<List<AnnouncementRecipientDto>>(emptyList()) }
     var selectedRecipientIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var recipientGroupFilter by remember { mutableStateOf("") }
     var acknowledgementReports by remember { mutableStateOf<Map<String, List<AnnouncementAcknowledgementDto>>>(emptyMap()) }
     var commentDraft by remember { mutableStateOf("") }
     var replyDraft by remember { mutableStateOf("") }
@@ -117,7 +118,8 @@ fun SupabaseCommunityPanel(
                                 anon, bearer, AnnouncementRecipientListRequest(associationId)
                             )
                             selectedRecipientIds = emptySet()
-                            status = "Loaded ${recipientOptions.size} active consumer account(s). Select recipients below."
+                            recipientGroupFilter = ""
+                            status = "Loaded ${recipientOptions.size} active consumer account(s). Filter by sitio/purok or select individual consumers below."
                         } catch (_: Exception) {
                             status = "Could not load recipients. Confirm announcement.manage permission."
                         } finally { busy = false }
@@ -126,8 +128,35 @@ fun SupabaseCommunityPanel(
                 Text("${selectedRecipientIds.size} selected", style = MaterialTheme.typography.bodySmall)
             }
             if (recipientOptions.isNotEmpty()) {
+                val filteredRecipients = recipientOptions.filter {
+                    recipientGroupFilter.isBlank() || it.sitio_purok.orEmpty().contains(recipientGroupFilter.trim(), ignoreCase = true)
+                }
+                OutlinedTextField(
+                    recipientGroupFilter,
+                    { recipientGroupFilter = it },
+                    label = { Text("Filter by sitio / purok") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                Text(
+                    "Showing ${filteredRecipients.size} of ${recipientOptions.size} consumers" +
+                        (filteredRecipients.mapNotNull { it.sitio_purok?.takeIf(String::isNotBlank) }.distinct().let {
+                            if (it.isEmpty()) " · No sitio/purok labels recorded" else " · Groups: ${it.joinToString()}"
+                        }),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        enabled = !busy && filteredRecipients.isNotEmpty(),
+                        onClick = { selectedRecipientIds = selectedRecipientIds + filteredRecipients.map { it.user_id } }
+                    ) { Text("Select filtered group") }
+                    OutlinedButton(
+                        enabled = !busy && filteredRecipients.any { it.user_id in selectedRecipientIds },
+                        onClick = { selectedRecipientIds = selectedRecipientIds - filteredRecipients.map { it.user_id }.toSet() }
+                    ) { Text("Clear filtered group") }
+                }
                 LazyColumn(modifier = Modifier.height(180.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    items(recipientOptions, key = { it.user_id }) { recipient ->
+                    items(filteredRecipients, key = { it.user_id }) { recipient ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Checkbox(
                                 checked = selectedRecipientIds.contains(recipient.user_id),
@@ -139,7 +168,7 @@ fun SupabaseCommunityPanel(
                             )
                             Column(Modifier.padding(top = 8.dp)) {
                                 Text(recipient.full_name, style = MaterialTheme.typography.bodyMedium)
-                                Text("Account ${recipient.account_number}", style = MaterialTheme.typography.bodySmall)
+                                Text("Account ${recipient.account_number} · Sitio/Purok: ${recipient.sitio_purok?.takeIf(String::isNotBlank) ?: "Not specified"}", style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
