@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -27,6 +28,8 @@ import ph.barangaywatersystem.network.AnnouncementCommentDto
 import ph.barangaywatersystem.network.UserNotificationDto
 import ph.barangaywatersystem.network.PublishAnnouncementRequest
 import ph.barangaywatersystem.network.PublishTargetedAnnouncementRequest
+import ph.barangaywatersystem.network.AnnouncementRecipientDto
+import ph.barangaywatersystem.network.AnnouncementRecipientListRequest
 import ph.barangaywatersystem.network.PostAnnouncementCommentRequest
 import ph.barangaywatersystem.network.ReplyAnnouncementCommentRequest
 import ph.barangaywatersystem.network.RecordCommentViewRequest
@@ -51,7 +54,8 @@ fun SupabaseCommunityPanel(
     var deletionReason by remember { mutableStateOf("Inappropriate, duplicate, or unrelated comment") }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
-    var recipientIds by remember { mutableStateOf("") }
+    var recipientOptions by remember { mutableStateOf<List<AnnouncementRecipientDto>>(emptyList()) }
+    var selectedRecipientIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var commentDraft by remember { mutableStateOf("") }
     var replyDraft by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Load the association announcements and notifications.") }
@@ -101,14 +105,45 @@ fun SupabaseCommunityPanel(
                     } finally { busy = false }
                 }
             }) { Text("Publish") }
-            OutlinedTextField(
-                recipientIds, { recipientIds = it },
-                label = { Text("Selected consumer user IDs (comma-separated)") },
-                supportingText = { Text("Use active consumer account IDs from this association. Leave blank to use Publish to all consumers.") },
-                modifier = Modifier.fillMaxWidth(), minLines = 2
-            )
-            OutlinedButton(enabled = !busy && title.isNotBlank() && body.isNotBlank() && recipientIds.isNotBlank(), onClick = {
-                val selected = recipientIds.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(enabled = !busy, onClick = {
+                    scope.launch {
+                        busy = true
+                        try {
+                            recipientOptions = api.getAnnouncementRecipients(
+                                anon, bearer, AnnouncementRecipientListRequest(associationId)
+                            )
+                            selectedRecipientIds = emptySet()
+                            status = "Loaded ${recipientOptions.size} active consumer account(s). Select recipients below."
+                        } catch (_: Exception) {
+                            status = "Could not load recipients. Confirm announcement.manage permission."
+                        } finally { busy = false }
+                    }
+                }) { Text("Load consumer list") }
+                Text("${selectedRecipientIds.size} selected", style = MaterialTheme.typography.bodySmall)
+            }
+            if (recipientOptions.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.height(180.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    items(recipientOptions, key = { it.user_id }) { recipient ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Checkbox(
+                                checked = selectedRecipientIds.contains(recipient.user_id),
+                                onCheckedChange = { checked ->
+                                    selectedRecipientIds = if (checked) selectedRecipientIds + recipient.user_id
+                                    else selectedRecipientIds - recipient.user_id
+                                },
+                                enabled = !busy
+                            )
+                            Column(Modifier.padding(top = 8.dp)) {
+                                Text(recipient.full_name, style = MaterialTheme.typography.bodyMedium)
+                                Text("Account ${recipient.account_number}", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+            }
+            OutlinedButton(enabled = !busy && title.isNotBlank() && body.isNotBlank() && selectedRecipientIds.isNotEmpty(), onClick = {
+                val selected = selectedRecipientIds.toList()
                 scope.launch {
                     busy = true
                     try {
@@ -116,11 +151,11 @@ fun SupabaseCommunityPanel(
                             anon, bearer,
                             PublishTargetedAnnouncementRequest(associationId, title.trim(), body.trim(), selected)
                         )
-                        title = ""; body = ""; recipientIds = ""
+                        title = ""; body = ""; selectedRecipientIds = emptySet(); recipientOptions = emptyList()
                         status = "Targeted announcement published to ${selected.size} selected consumer account(s)."
                         loadCommunity()
                     } catch (_: Exception) {
-                        status = "Targeted publish failed. Check IDs and announcement.manage permission."
+                        status = "Targeted publish failed. Refresh the consumer list and confirm announcement.manage permission."
                     } finally { busy = false }
                 }
             }) { Text("Publish to selected consumers") }
