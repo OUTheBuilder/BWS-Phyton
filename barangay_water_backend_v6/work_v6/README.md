@@ -132,3 +132,9 @@ The repository includes an early Android meter-reading test app with local SQLit
 - Live PostgreSQL transaction test confirmed a staff profile linked to a consumer is denied and no payment row is created. Test fixtures were rolled back.
 - Migration: `202612010049_phase49_require_consumer_profile_for_self_service_electronic_payment.sql`.
 - Manual integration test: `tests/sql/test_electronic_payment_consumer_profile_security_integration.sql`.
+## Phase 50 — Consumer read policy consolidation
+
+- Replaces the two permissive authenticated SELECT policies on `public.consumers` with one policy containing the same OR access paths: active consumer self-read, active association membership, or platform role.
+- This preserves the existing row-access semantics while eliminating the multiple-permissive-policy performance warning.
+- Live Supabase verification confirms the single `consumers_read_access` policy is installed and the performance linter now reports zero warnings.
+- Migration: `202612010050_phase50_combine_consumer_read_policies.sql`.
