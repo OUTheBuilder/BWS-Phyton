@@ -35,5 +35,5 @@ def test_role_permission_migration_rejects_unknown_codes_and_requires_role_scope
     sql = PHASE32.read_text(encoding="utf-8").lower()
 
     assert "one or more permission codes do not exist" in sql
-    assert "where p.code=x" in sql
+    assert "on p.code=x" in sql
     assert "where id=p_role_id and scope='association' and association_id=p_association_id" in sql
