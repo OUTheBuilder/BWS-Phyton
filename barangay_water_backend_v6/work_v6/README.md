@@ -125,3 +125,10 @@ The repository includes an early Android meter-reading test app with local SQLit
 - Pins the trigger function's `search_path` to empty and schema-qualifies all table references.
 - Live verification confirmed neither `anon` nor `authenticated` can execute the function directly, the existing trigger remains installed, and publishing an announcement still seeds the active consumer recipient row. The test transaction was rolled back.
 - Migration: `202612010048_phase48_restrict_announcement_recipient_seed_trigger.sql`.
+## Phase 49 — Electronic payment consumer identity hardening
+
+- Self-service GCash/Maya submission now requires an active `consumer` profile linked to the submitted consumer account. A staff or platform profile cannot use the consumer self-service path merely because it has a `consumer_id`; authorized staff still use the explicit `payment.electronic.submit` permission.
+- The `SECURITY DEFINER` function pins an empty search path and schema-qualifies database objects.
+- Live PostgreSQL transaction test confirmed a staff profile linked to a consumer is denied and no payment row is created. Test fixtures were rolled back.
+- Migration: `202612010049_phase49_require_consumer_profile_for_self_service_electronic_payment.sql`.
+- Manual integration test: `tests/sql/test_electronic_payment_consumer_profile_security_integration.sql`.
