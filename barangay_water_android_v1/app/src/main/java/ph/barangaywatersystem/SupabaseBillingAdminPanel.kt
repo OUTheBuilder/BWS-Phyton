@@ -26,6 +26,7 @@ import ph.barangaywatersystem.network.SupabaseBillingManagementApi
 import ph.barangaywatersystem.network.SupabaseReadingQueryApi
 import ph.barangaywatersystem.network.SaveRatePlanRequest
 import ph.barangaywatersystem.network.SaveBillingSettingsRequest
+import ph.barangaywatersystem.network.SaveBillDueDaysRequest
 import ph.barangaywatersystem.network.GenerateBillsRequest
 import ph.barangaywatersystem.network.SupabaseConfiguration
 
@@ -47,6 +48,7 @@ fun SupabaseBillingAdminPanel(associationId: String, accessToken: String) {
     var graceDays by remember { mutableStateOf("0") }
     var penaltyType by remember { mutableStateOf("flat") }
     var penaltyValue by remember { mutableStateOf("0") }
+    var billDueDays by remember { mutableStateOf("14") }
     var dueAt by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Refresh to load association billing data.") }
     var busy by remember { mutableStateOf(false) }
@@ -63,6 +65,7 @@ fun SupabaseBillingAdminPanel(associationId: String, accessToken: String) {
                     graceDays = settings.grace_period_days.toString()
                     penaltyType = settings.penalty_type
                     penaltyValue = settings.penalty_value
+                    billDueDays = settings.bill_due_days_after_issue.toString()
                 }
                 overdue = api.overdueBills(anon, bearer, associationFilter = "eq.$associationId")
                 status = "Loaded ${periods.size} billing periods, ${ratePlans.size} rate plans, and ${overdue.size} overdue accounts."
@@ -118,6 +121,23 @@ fun SupabaseBillingAdminPanel(associationId: String, accessToken: String) {
                     finally { busy = false }
                 }
             }) { Text("Save overdue rules") }
+
+        Text("Automatic bill due date", style = MaterialTheme.typography.titleMedium)
+        Text("When the final valid meter reading is synced, the system issues bills automatically. Choose how many days consumers have to pay.", style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(billDueDays, { billDueDays = it.filter(Char::isDigit).take(2) },
+            label = { Text("Days after bill issue (1–90)") }, modifier = Modifier.fillMaxWidth())
+        Button(enabled = !busy && billDueDays.toIntOrNull()?.let { it in 1..90 } == true,
+            onClick = {
+                scope.launch {
+                    busy = true
+                    try {
+                        api.saveBillDueDays(anon,bearer,SaveBillDueDaysRequest(associationId,billDueDays.toInt()))
+                        status = "Automatic bill due date saved: $billDueDays days after issuance."
+                    } catch (_: Exception) {
+                        status = "Could not save automatic bill due date. Confirm billing.settings.manage permission and a valid value from 1 to 90."
+                    } finally { busy = false }
+                }
+            }) { Text("Save automatic bill due date") }
 
         Text("Generate bills", style = MaterialTheme.typography.titleMedium)
         periods.forEach { period ->
