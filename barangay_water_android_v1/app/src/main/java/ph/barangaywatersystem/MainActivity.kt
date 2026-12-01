@@ -2215,6 +2215,7 @@ private fun MeterReaderLocalScreen(
                             clientSubmissionId = UUID.randomUUID().toString(),
                             consumerId = consumerId.trim(), accountNumber = account.trim(), consumerName = selectedConsumerName,
                             billingPeriodId = periodId.trim(), previousReading = prev.toPlainString(), currentReading = curr.toPlainString(),
+                            initialCurrentReading = curr.toPlainString(),
                             deviceCapturedAt = OffsetDateTime.now().toString(), deviceKey = sessions.deviceKey(),
                             deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".take(80),
                             readerUsername = sessions.username().orEmpty(),
