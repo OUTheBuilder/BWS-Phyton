@@ -60,7 +60,7 @@ data class PublishAnnouncementRequest(
     val p_body: String,
     val p_expires_at: String? = null
 )
-data class AnnouncementRecipientDto(val user_id: String, val account_number: String, val full_name: String)
+data class AnnouncementRecipientDto(val user_id: String, val account_number: String, val full_name: String, val sitio_purok: String?)
 data class AnnouncementRecipientListRequest(val p_association_id: String)
 data class AnnouncementAcknowledgementDto(val recipient_user_id: String, val account_number: String, val consumer_name: String, val acknowledged_at: String?)
 data class AnnouncementAcknowledgementRequest(val p_announcement_id: String)
