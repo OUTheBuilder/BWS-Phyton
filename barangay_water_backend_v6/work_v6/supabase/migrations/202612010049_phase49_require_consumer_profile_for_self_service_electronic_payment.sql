@@ -15,7 +15,7 @@ create or replace function public.submit_electronic_payment(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, auth
+set search_path = ''
 as $function$
 declare
  v_actor uuid:=auth.uid();
