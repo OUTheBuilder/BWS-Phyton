@@ -71,3 +71,13 @@ def test_phase21_staff_deactivation_prevents_self_deactivation():
     body = sql.split("create or replace function public.deactivate_association_staff(", 1)[1].split("$$;", 1)[0]
     assert "p_staff_user_id=v_actor" in body
     assert "you cannot deactivate your own association membership" in body
+
+
+def test_phase33_staff_deactivation_only_targets_active_staff_accounts():
+    sql = (MIGRATIONS / "202612010033_phase33_staff_deactivation_target_guard.sql").read_text(encoding="utf-8").lower()
+    body = sql.split("create or replace function public.deactivate_association_staff(", 1)[1].split("$$;", 1)[0]
+    assert "p.account_type='staff'" in body
+    assert "and p.is_active" in body
+    assert "m.association_id=p_association_id" in body
+    assert "m.user_id=p_staff_user_id" in body
+    assert "active staff membership not found" in body
