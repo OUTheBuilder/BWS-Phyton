@@ -11,7 +11,8 @@ data class SupabaseRatePlan(
     val minimum_charge: String,val maintenance_fee: String,val is_active: Boolean
 )
 data class SupabaseBillingSettings(
-    val grace_period_days: Int,val penalty_type: String,val penalty_value: String
+    val grace_period_days: Int,val penalty_type: String,val penalty_value: String,
+    val bill_due_days_after_issue: Int = 14
 )
 data class SupabaseOverdueBill(
     val bill_id: String,val account_number: String,val consumer_name: String,
