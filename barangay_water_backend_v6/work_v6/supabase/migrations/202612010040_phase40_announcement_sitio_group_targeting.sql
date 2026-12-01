@@ -1,6 +1,9 @@
 -- Phase 40: include consumer sitio/purok grouping in the announcement recipient picker.
+-- PostgreSQL requires dropping the old table-return signature before adding a result column.
 -- The selected user IDs are still validated by publish_targeted_association_announcement.
-create or replace function public.list_announcement_recipients(p_association_id uuid)
+drop function if exists public.list_announcement_recipients(uuid);
+
+create function public.list_announcement_recipients(p_association_id uuid)
 returns table(user_id uuid, account_number text, full_name text, sitio_purok text)
 language plpgsql stable security definer set search_path=public,auth as $$
 begin
