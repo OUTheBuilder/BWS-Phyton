@@ -118,3 +118,4 @@ The repository includes an early Android meter-reading test app with local SQLit
 - Contract tests cover the policy set and authorization predicates.
 - The Supabase performance linter no longer reports auth RLS initialization-plan warnings for these policies. One separate multiple-permissive-policy warning remains on the consumers SELECT policies; the policies are intentionally left separate until their combined access behavior is independently reviewed.
 - Migration: `202612010047_phase47_rls_auth_uid_initplan_optimization.sql`.
+- Live PostgreSQL transaction test: `tests/sql/test_announcement_reminder_delivery_integration.sql` verifies recipient seeding, in-app reminder delivery, reminder counters, acknowledgement suppression, and rollback. It is a manual database integration test, not part of the ordinary pytest workflow.
