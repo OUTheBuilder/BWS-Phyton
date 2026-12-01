@@ -399,3 +399,12 @@ An accepted synced meter reading now triggers a database check for the billing p
 This is a database-triggered workflow, so it also runs when an accepted reading is inserted or corrected through a path that updates the meter-reading row. It does not itself deliver push notifications to devices. Apply the migration after migrations 001–043, then test using a dedicated test association with multiple consumers: verify no bill is issued before the last reading, bills appear immediately after the final valid reading, a pending correction delays issuance, retries do not duplicate bills, and each consumer sees only their own bill notification.
 
 The migration and contract test are committed but have **not** been executed against the live Supabase project. Do not treat automatic billing as live until the migration is applied and the end-to-end test passes.
+
+
+## Phase 45: configurable automatic bill due date
+
+Migration: `migrations/202612010045_phase45_automatic_bill_due_date_settings.sql`
+
+Association staff with `billing.settings.manage` can set `bill_due_days_after_issue` to a value from 1 through 90 using `save_bill_due_days_after_issue(association_id, due_days)`. The setting is recorded in the association billing settings row and audited. Automatic bill generation (Phase 44) reads this setting when issuing bills; the default remains 14 days. The Android billing administration panel exposes the setting.
+
+Apply migrations 044 and 045 in order before using this setting. The setting and Android integration have passed or are undergoing repository CI checks, but have not yet been validated against a live Supabase project.
