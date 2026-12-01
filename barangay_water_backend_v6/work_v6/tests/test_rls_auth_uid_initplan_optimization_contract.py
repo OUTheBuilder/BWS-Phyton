@@ -21,7 +21,7 @@ def test_all_nine_rls_policies_use_statement_scoped_auth_uid():
         assert f"drop policy if exists {policy}" in sql
         assert f"create policy {policy}" in sql
     assert sql.count("(select auth.uid())") == 10
-    sql_without_comments = "\\n".join(line for line in sql.splitlines() if not line.lstrip().startswith("--"))
+    sql_without_comments = "\n".join(line for line in sql.splitlines() if not line.lstrip().startswith("--"))
     assert "auth.uid()" not in sql_without_comments.replace("(select auth.uid())", "")
 
 
