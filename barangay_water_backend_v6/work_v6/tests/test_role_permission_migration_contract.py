@@ -22,3 +22,18 @@ def test_role_permission_migration_audits_exact_assigned_codes():
     assert "'assigned_permission_codes',v_codes" in sql
     assert "'role.permissions.replaced'" in sql
     assert "jsonb_build_object('assigned_permission_codes',v_codes,'count',v_count)::text" in sql
+
+
+def test_role_permission_function_is_not_publicly_executable():
+    sql = PHASE32.read_text(encoding="utf-8").lower()
+
+    assert "revoke all on function public.replace_association_role_permissions(uuid,uuid,text[]) from public" in sql
+    assert "grant execute on function public.replace_association_role_permissions(uuid,uuid,text[]) to authenticated" in sql
+
+
+def test_role_permission_migration_rejects_unknown_codes_and_requires_role_scope():
+    sql = PHASE32.read_text(encoding="utf-8").lower()
+
+    assert "one or more permission codes do not exist" in sql
+    assert "where p.code=x" in sql
+    assert "where id=p_role_id and scope='association' and association_id=p_association_id" in sql
