@@ -119,3 +119,9 @@ The repository includes an early Android meter-reading test app with local SQLit
 - The Supabase performance linter no longer reports auth RLS initialization-plan warnings for these policies. One separate multiple-permissive-policy warning remains on the consumers SELECT policies; the policies are intentionally left separate until their combined access behavior is independently reviewed.
 - Migration: `202612010047_phase47_rls_auth_uid_initplan_optimization.sql`.
 - Live PostgreSQL transaction test: `tests/sql/test_announcement_reminder_delivery_integration.sql` verifies recipient seeding, in-app reminder delivery, reminder counters, acknowledgement suppression, and rollback. It is a manual database integration test, not part of the ordinary pytest workflow.
+## Phase 48 — Announcement recipient seed trigger hardening
+
+- Revokes direct `EXECUTE` from `PUBLIC`, `anon`, and `authenticated` on `seed_announcement_recipient_status()`; it remains available to its existing announcement trigger.
+- Pins the trigger function's `search_path` to empty and schema-qualifies all table references.
+- Live verification confirmed neither `anon` nor `authenticated` can execute the function directly, the existing trigger remains installed, and publishing an announcement still seeds the active consumer recipient row. The test transaction was rolled back.
+- Migration: `202612010048_phase48_restrict_announcement_recipient_seed_trigger.sql`.
