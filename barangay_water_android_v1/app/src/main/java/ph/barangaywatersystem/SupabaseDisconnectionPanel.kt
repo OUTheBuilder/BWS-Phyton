@@ -7,11 +7,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -30,6 +32,8 @@ fun SupabaseDisconnectionPanel(associationId: String, accessToken: String) {
     var requests by remember { mutableStateOf<List<SupabaseDisconnectionRequest>>(emptyList()) }
     var status by remember { mutableStateOf("Refresh to load disconnection requests.") }
     var busy by remember { mutableStateOf(false) }
+    var pendingExecution by remember { mutableStateOf<SupabaseDisconnectionRequest?>(null) }
+    var pendingResult by remember { mutableStateOf<String?>(null) }
     val anon=SupabaseConfiguration.anonKey
     val bearer="Bearer $accessToken"
 
@@ -82,20 +86,12 @@ fun SupabaseDisconnectionPanel(associationId: String, accessToken: String) {
                             }
                             "approved" -> {
                                 Button(enabled=!busy,onClick={
-                                    scope.launch {
-                                        busy=true
-                                        try { api.recordExecution(anon,bearer,ExecuteSupabaseDisconnectionRequest(item.id,"disconnected","Physical meter disconnection completed"));status="Physical disconnection recorded with your account and timestamp.";refresh() }
-                                        catch(_:Exception){status="Could not record execution. Confirm disconnection.execute permission."}
-                                        finally{busy=false}
-                                    }
+                                    pendingExecution=item
+                                    pendingResult="disconnected"
                                 }) { Text("Record disconnected") }
                                 OutlinedButton(enabled=!busy,onClick={
-                                    scope.launch {
-                                        busy=true
-                                        try { api.recordExecution(anon,bearer,ExecuteSupabaseDisconnectionRequest(item.id,"unable_to_disconnect","Field execution attempted but not completed"));status="Unable-to-disconnect result recorded.";refresh() }
-                                        catch(_:Exception){status="Could not record field result."}
-                                        finally{busy=false}
-                                    }
+                                    pendingExecution=item
+                                    pendingResult="unable_to_disconnect"
                                 }) { Text("Unable to disconnect") }
                             }
                             else -> {
@@ -106,6 +102,40 @@ fun SupabaseDisconnectionPanel(associationId: String, accessToken: String) {
                 }
             }
         }
+    }
+
+    val selectedRequest=pendingExecution
+    val selectedResult=pendingResult
+    if(selectedRequest!=null && selectedResult!=null) {
+        val isDisconnect=selectedResult=="disconnected"
+        AlertDialog(
+            onDismissRequest={ if(!busy){pendingExecution=null;pendingResult=null} },
+            title={Text(if(isDisconnect) "Confirm physical disconnection" else "Confirm unsuccessful attempt")},
+            text={Text(if(isDisconnect)
+                "Confirm that the meter was physically disconnected for ${selectedRequest.consumer_name} (${selectedRequest.account_number}). This will create an auditable field-execution record."
+            else
+                "Confirm that the field attempt for ${selectedRequest.consumer_name} (${selectedRequest.account_number}) did not result in a disconnection.")},
+            confirmButton={
+                TextButton(enabled=!busy,onClick={
+                    scope.launch {
+                        busy=true
+                        try {
+                            val note=if(isDisconnect) "Physical meter disconnection completed" else "Field execution attempted but not completed"
+                            api.recordExecution(anon,bearer,ExecuteSupabaseDisconnectionRequest(selectedRequest.id,selectedResult,note))
+                            status=if(isDisconnect) "Physical disconnection recorded with your account and timestamp." else "Unable-to-disconnect result recorded."
+                            pendingExecution=null
+                            pendingResult=null
+                            refresh()
+                        } catch(_:Exception) {
+                            status="Could not record field result. Confirm disconnection.execute permission and refresh the queue."
+                        } finally { busy=false }
+                    }
+                }) { Text(if(isDisconnect) "Confirm disconnection" else "Confirm attempt") }
+            },
+            dismissButton={
+                TextButton(enabled=!busy,onClick={pendingExecution=null;pendingResult=null}) { Text("Cancel") }
+            }
+        )
     }
 }
 
