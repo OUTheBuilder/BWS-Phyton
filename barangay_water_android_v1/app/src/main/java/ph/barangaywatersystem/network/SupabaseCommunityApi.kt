@@ -63,6 +63,7 @@ data class PublishAnnouncementRequest(
 data class PostAnnouncementCommentRequest(val p_announcement_id: String, val p_comment: String)
 data class ReplyAnnouncementCommentRequest(val p_comment_id: String, val p_reply: String)
 data class MarkNotificationReadRequest(val p_notification_id: String)
+data class AcknowledgeAnnouncementRequest(val p_announcement_id: String)
 data class RecordCommentViewRequest(val p_comment_id: String)
 data class RequestCommentDeletionRequest(val p_comment_id: String, val p_reason: String)
 data class ReviewCommentDeletionRequest(val p_request_id: String, val p_approve: Boolean, val p_note: String? = null)
@@ -154,6 +155,13 @@ interface SupabaseCommunityApi {
         @Header("Authorization") bearerToken: String,
         @Body request: ReviewCommentDeletionRequest
     ): Map<String, Any?>
+
+    @POST("rest/v1/rpc/acknowledge_association_announcement")
+    suspend fun acknowledgeAnnouncement(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Body request: AcknowledgeAnnouncementRequest
+    ): String
 
     @POST("rest/v1/rpc/mark_notification_read")
     suspend fun markNotificationRead(
