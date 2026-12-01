@@ -64,6 +64,7 @@ data class AnnouncementRecipientDto(val user_id: String, val account_number: Str
 data class AnnouncementRecipientListRequest(val p_association_id: String)
 data class AnnouncementAcknowledgementDto(val recipient_user_id: String, val account_number: String, val consumer_name: String, val acknowledged_at: String?)
 data class AnnouncementAcknowledgementRequest(val p_announcement_id: String)
+data class ConsumerAnnouncementStatusDto(val announcement_id: String, val acknowledged_at: String?, val reminder_count: Int)
 data class PublishTargetedAnnouncementRequest(
     val p_association_id: String, val p_title: String, val p_body: String,
     val p_recipient_user_ids: List<String>, val p_expires_at: String? = null
@@ -78,6 +79,15 @@ data class ReviewCommentDeletionRequest(val p_request_id: String, val p_approve:
 
 /** Uses the caller JWT; RLS and database RPC permissions enforce association scope. */
 interface SupabaseCommunityApi {
+    @GET("rest/v1/announcement_recipient_status")
+    suspend fun getMyAnnouncementStatuses(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Query("select") select: String = "announcement_id,acknowledged_at,reminder_count",
+        @Query("acknowledged_at") acknowledgedFilter: String = "not.is.null",
+        @Query("limit") limit: Int = 500
+    ): List<ConsumerAnnouncementStatusDto>
+
     @GET("rest/v1/association_comment_deletion_queue")
     suspend fun getPendingCommentDeletions(
         @Header("apikey") anonKey:String,@Header("Authorization") bearerToken:String,
