@@ -26,6 +26,7 @@ import ph.barangaywatersystem.network.AnnouncementDto
 import ph.barangaywatersystem.network.AnnouncementCommentDto
 import ph.barangaywatersystem.network.UserNotificationDto
 import ph.barangaywatersystem.network.PublishAnnouncementRequest
+import ph.barangaywatersystem.network.PublishTargetedAnnouncementRequest
 import ph.barangaywatersystem.network.PostAnnouncementCommentRequest
 import ph.barangaywatersystem.network.ReplyAnnouncementCommentRequest
 import ph.barangaywatersystem.network.RecordCommentViewRequest
@@ -50,6 +51,7 @@ fun SupabaseCommunityPanel(
     var deletionReason by remember { mutableStateOf("Inappropriate, duplicate, or unrelated comment") }
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
+    var recipientIds by remember { mutableStateOf("") }
     var commentDraft by remember { mutableStateOf("") }
     var replyDraft by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Load the association announcements and notifications.") }
@@ -99,6 +101,29 @@ fun SupabaseCommunityPanel(
                     } finally { busy = false }
                 }
             }) { Text("Publish") }
+            OutlinedTextField(
+                recipientIds, { recipientIds = it },
+                label = { Text("Selected consumer user IDs (comma-separated)") },
+                supportingText = { Text("Use active consumer account IDs from this association. Leave blank to use Publish to all consumers.") },
+                modifier = Modifier.fillMaxWidth(), minLines = 2
+            )
+            OutlinedButton(enabled = !busy && title.isNotBlank() && body.isNotBlank() && recipientIds.isNotBlank(), onClick = {
+                val selected = recipientIds.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                scope.launch {
+                    busy = true
+                    try {
+                        api.publishTargetedAnnouncement(
+                            anon, bearer,
+                            PublishTargetedAnnouncementRequest(associationId, title.trim(), body.trim(), selected)
+                        )
+                        title = ""; body = ""; recipientIds = ""
+                        status = "Targeted announcement published to ${selected.size} selected consumer account(s)."
+                        loadCommunity()
+                    } catch (_: Exception) {
+                        status = "Targeted publish failed. Check IDs and announcement.manage permission."
+                    } finally { busy = false }
+                }
+            }) { Text("Publish to selected consumers") }
         }
 
         if (announcements.isNotEmpty()) {
