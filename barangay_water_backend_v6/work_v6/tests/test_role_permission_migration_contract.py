@@ -81,3 +81,14 @@ def test_phase33_staff_deactivation_only_targets_active_staff_accounts():
     assert "m.association_id=p_association_id" in body
     assert "m.user_id=p_staff_user_id" in body
     assert "active staff membership not found" in body
+
+
+def test_phase34_creates_protected_audit_log_used_by_privileged_workflows():
+    sql = (MIGRATIONS / "202612010034_phase34_audit_log_foundation.sql").read_text(encoding="utf-8").lower()
+
+    for column in ("association_id", "actor_user_id", "action", "entity_type", "entity_id", "change_summary", "created_at"):
+        assert column in sql
+    assert "enable row level security" in sql
+    assert "has_association_permission(association_id, 'audit.read')" in sql
+    assert "revoke all on public.audit_logs from anon, authenticated" in sql
+    assert "grant select on public.audit_logs to authenticated" in sql
