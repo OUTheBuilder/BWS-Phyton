@@ -92,3 +92,13 @@ The repository includes an early Android meter-reading test app with local SQLit
 
 - v0.5: Association-scoped consumer and water-meter foundation.
 - v0.6: Phase 3E server-side reading sync, duplicate/conflict handling, corrections, device authorization, assignments, and Treasurer reading requests.
+
+
+## Phase 46 — Retry automatic billing after correction review
+
+- Adds a database trigger on reading-correction status changes.
+- When a pending correction becomes approved or rejected, the trigger retries automatic bill generation for that correction's association and billing period. This closes the gap where the Phase 44 reading-update trigger ran before the correction stopped being pending.
+- The retry uses the existing idempotent bill-generation function; already-issued bills are not duplicated.
+- The trigger function is `SECURITY DEFINER` with an empty search path and is not executable as a client RPC.
+- Contract tests cover the trigger event, status transition, association/period lookup, and function exposure restrictions. These are source-contract tests, not a live PostgreSQL integration test.
+- Migration: `202612010046_phase46_retry_auto_billing_after_correction_review.sql`.
