@@ -48,3 +48,26 @@ def test_role_permission_migration_rejects_unknown_codes_and_requires_role_scope
     assert "one or more permission codes do not exist" in sql
     assert "on p.code=x" in sql
     assert "where id=p_role_id and scope='association' and association_id=p_association_id" in sql
+
+
+def test_phase21_privileged_role_admin_rpcs_have_auth_checks_and_restricted_execute():
+    sql = (MIGRATIONS / "202611300021_phase21_staff_role_admin.sql").read_text(encoding="utf-8").lower()
+    functions = {
+        "create_association_role": ("roles.manage", "uuid,text"),
+        "deactivate_association_staff": ("staff.manage", "uuid,uuid"),
+    }
+    for name, (permission, signature) in functions.items():
+        marker = "create or replace function public." + name + "("
+        body = sql.split(marker, 1)[1].split("$$;", 1)[0]
+        assert "auth.uid()" in body
+        assert "has_association_permission(p_association_id,'" + permission + "')" in body
+        assert "security definer set search_path=public,auth" in body
+        assert "revoke all on function public." + name + "(" + signature + ") from public" in sql
+        assert "grant execute on function public." + name + "(" + signature + ") to authenticated" in sql
+
+
+def test_phase21_staff_deactivation_prevents_self_deactivation():
+    sql = (MIGRATIONS / "202611300021_phase21_staff_role_admin.sql").read_text(encoding="utf-8").lower()
+    body = sql.split("create or replace function public.deactivate_association_staff(", 1)[1].split("$$;", 1)[0]
+    assert "p_staff_user_id=v_actor" in body
+    assert "you cannot deactivate your own association membership" in body
