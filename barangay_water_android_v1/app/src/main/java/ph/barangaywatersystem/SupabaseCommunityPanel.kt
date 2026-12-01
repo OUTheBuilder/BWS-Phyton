@@ -60,6 +60,7 @@ fun SupabaseCommunityPanel(
     var selectedRecipientIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var recipientGroupFilter by remember { mutableStateOf("") }
     var acknowledgementReports by remember { mutableStateOf<Map<String, List<AnnouncementAcknowledgementDto>>>(emptyMap()) }
+    var acknowledgedAnnouncementIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var commentDraft by remember { mutableStateOf("") }
     var replyDraft by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Load the association announcements and notifications.") }
@@ -75,6 +76,10 @@ fun SupabaseCommunityPanel(
                 announcements = api.getAnnouncements(anon, bearer, associationFilter = "eq.$associationId")
                 comments = api.getAnnouncementComments(anon, bearer, associationFilter = "eq.$associationId")
                 notifications = api.getNotifications(anon, bearer)
+                if (consumer) {
+                    acknowledgedAnnouncementIds = api.getMyAnnouncementStatuses(anon, bearer)
+                        .map { it.announcement_id }.toSet()
+                }
                 if (!consumer) {
                     deletionRequests = try { api.getPendingCommentDeletions(anon,bearer,associationFilter="eq.$associationId") } catch (_:Exception) { emptyList() }
                 }
@@ -230,17 +235,22 @@ fun SupabaseCommunityPanel(
                                 }
                             }
                             if (consumer) {
-                                OutlinedButton(enabled = !busy, onClick = {
-                                    scope.launch {
-                                        busy = true
-                                        try {
-                                            api.acknowledgeAnnouncement(anon, bearer, AcknowledgeAnnouncementRequest(item.id))
-                                            status = "Announcement acknowledged."
-                                        } catch (_: Exception) {
-                                            status = "Acknowledgement failed. Refresh announcements and try again."
-                                        } finally { busy = false }
-                                    }
-                                }) { Text("Acknowledge") }
+                                if (item.id in acknowledgedAnnouncementIds) {
+                                    Text("✓ Acknowledged", style = MaterialTheme.typography.bodySmall)
+                                } else {
+                                    OutlinedButton(enabled = !busy, onClick = {
+                                        scope.launch {
+                                            busy = true
+                                            try {
+                                                api.acknowledgeAnnouncement(anon, bearer, AcknowledgeAnnouncementRequest(item.id))
+                                                acknowledgedAnnouncementIds = acknowledgedAnnouncementIds + item.id
+                                                status = "Announcement acknowledged."
+                                            } catch (_: Exception) {
+                                                status = "Acknowledgement failed. Refresh announcements and try again."
+                                            } finally { busy = false }
+                                        }
+                                    }) { Text("Acknowledge") }
+                                }
                             }
                             if (consumer) {
                                 OutlinedTextField(commentDraft, { commentDraft = it }, label = { Text("Your comment") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
