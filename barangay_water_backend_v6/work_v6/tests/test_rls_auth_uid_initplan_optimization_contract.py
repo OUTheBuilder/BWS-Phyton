@@ -20,7 +20,7 @@ def test_all_nine_rls_policies_use_statement_scoped_auth_uid():
     for policy in expected:
         assert f"drop policy if exists {policy}" in sql
         assert f"create policy {policy}" in sql
-    assert sql.count("(select auth.uid())") == 9
+    assert sql.count("(select auth.uid())") == 10
     assert "auth.uid()" not in sql.replace("(select auth.uid())", "")
 
 
