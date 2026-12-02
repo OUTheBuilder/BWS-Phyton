@@ -17,7 +17,7 @@ android {
         applicationId = "ph.barangaywatersystem"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
+        versionCode = 2
         versionName = "0.1.0"
         buildConfigField("String", "BWS_API_BASE_URL", "\"${providers.gradleProperty("BWS_API_BASE_URL").orElse("").get()}\"")
         buildConfigField("String", "BWS_SUPABASE_URL", "\"${providers.gradleProperty("BWS_SUPABASE_URL").orElse("https://caidigwhqtiiedqixgcb.supabase.co/").get()}\"")
