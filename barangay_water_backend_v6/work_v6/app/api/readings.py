@@ -657,6 +657,7 @@ def resolve_reading_conflict(submission_id: UUID, decision: str = Query(pattern=
         old_value = reading.current_reading
         old_reader = reading.meter_reader_user_id
         displaced_submission = db.query(ReadingSubmission).filter(
+            ReadingSubmission.association_id == association_id,
             ReadingSubmission.linked_reading_id == reading.id,
             ReadingSubmission.status == "SYNCED",
             ReadingSubmission.id != submission.id,
@@ -752,8 +753,10 @@ def list_pending_corrections(actor: User = Depends(require_permission("reading.c
                              db: Session = Depends(get_db)):
     association_id = _assoc(actor)
     rows = db.query(ReadingCorrection, MeterReading, Consumer).join(
-        MeterReading, MeterReading.id == ReadingCorrection.reading_id).join(
-        Consumer, Consumer.id == MeterReading.consumer_id).filter(
+        MeterReading, (MeterReading.id == ReadingCorrection.reading_id) &
+        (MeterReading.association_id == association_id)).join(
+        Consumer, (Consumer.id == MeterReading.consumer_id) &
+        (Consumer.association_id == association_id)).filter(
         ReadingCorrection.association_id == association_id,
         ReadingCorrection.status == "PENDING").order_by(
             ReadingCorrection.requested_at, ReadingCorrection.edit_number).all()
