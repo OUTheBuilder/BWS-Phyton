@@ -16,7 +16,7 @@ from app.models.operations import (
 )
 from app.api.readings import (
     OfflineEditIn, ReadingSubmissionIn, SyncBatchIn, SyncCorrectionIn, sync_readings,
-    decide_correction, resolve_reading_conflict,
+    decide_correction, resolve_reading_conflict, completed_readings,
 )
 
 
@@ -171,3 +171,28 @@ def test_offline_correction_batch_for_existing_reading_is_idempotent(reading_env
     assert first["results"][0]["status"] == "SYNCED"
     assert retry["results"][0]["status"] == "ALREADY_SYNCED"
     assert db.query(MeterReading).one().current_reading == Decimal("121")
+
+
+def test_completed_readings_never_joins_foreign_association_profiles(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    foreign_barangay = Barangay(name="Foreign Barangay", municipality="Other City", province="Other Province")
+    db.add(foreign_barangay)
+    db.flush()
+    foreign_association = Association(barangay_id=foreign_barangay.id, name="Foreign Association")
+    db.add(foreign_association)
+    db.flush()
+    foreign_consumer = Consumer(association_id=foreign_association.id, account_number="X-999",
+                                first_name="Private", last_name="Profile", address="Foreign address")
+    db.add(foreign_consumer)
+    db.flush()
+    db.add(ReaderConsumerAssignment(association_id=consumer.association_id, reader_user_id=reader.id,
+                                    consumer_id=foreign_consumer.id, assigned_by_user_id=reader.id))
+    db.add(MeterReading(association_id=consumer.association_id, consumer_id=foreign_consumer.id,
+                        billing_period_id=period.id, meter_reader_user_id=reader.id,
+                        previous_reading=Decimal("1"), current_reading=Decimal("2"),
+                        device_captured_at=now))
+    db.commit()
+
+    result = completed_readings(period.id, reader, db)
+
+    assert result == []
