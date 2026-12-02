@@ -212,11 +212,15 @@ def assign_consumer(reader_user_id: UUID, consumer_id: UUID,
                     actor: User = Depends(require_permission("consumer.manage")),
                     db: Session = Depends(get_db)):
     association_id = _assoc(actor)
-    reader = db.query(User).filter(User.id == reader_user_id,
-                                   User.association_id == association_id,
-                                   User.is_active.is_(True)).first()
+    reader = db.query(User).join(UserRole, UserRole.user_id == User.id).join(
+        Role, Role.id == UserRole.role_id).join(
+        RolePermission, RolePermission.role_id == Role.id).join(
+        Permission, Permission.id == RolePermission.permission_id).filter(
+        User.id == reader_user_id, User.association_id == association_id,
+        User.is_active.is_(True), Role.scope == "association",
+        Role.association_id == association_id, Permission.code == "reading.record").first()
     if reader is None:
-        raise HTTPException(404, "Meter reader not found.")
+        raise HTTPException(404, "Active meter reader with reading.record permission not found in this association.")
     consumer = _consumer(db, consumer_id, association_id)
     existing = db.query(ReaderConsumerAssignment).filter_by(
         association_id=association_id, reader_user_id=reader.id, consumer_id=consumer.id).first()
