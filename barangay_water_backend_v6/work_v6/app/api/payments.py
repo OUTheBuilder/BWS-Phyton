@@ -352,7 +352,9 @@ def verify_online_payment(
     if payment is None:
         raise HTTPException(404, "Pending online payment not found.")
     if data.approved:
-        bill_id = data.bill_id or payment.target_bill_id
+        if payment.target_bill_id is not None and data.bill_id is not None and data.bill_id != payment.target_bill_id:
+            raise HTTPException(409, "This consumer-submitted payment is tied to its original bill.")
+        bill_id = payment.target_bill_id or data.bill_id
         if bill_id is None:
             raise HTTPException(422, "Select the bill to receive this verified payment.")
         _allocate_payment(db, payment, bill_id, association_id)
