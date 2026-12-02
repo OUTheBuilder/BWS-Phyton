@@ -1834,14 +1834,35 @@ private fun MeterReaderLocalScreen(
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
-                                            api.addOnlinePaymentForVerification("Bearer $token", OnlinePaymentEntryRequest(
-                                                consumer_id = bill.consumer_id,
-                                                amount = paymentAmount,
-                                                method = onlinePaymentMethod,
-                                                transaction_reference = onlineTransactionReference.trim()
-                                            ))
-                                            pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
+                                            if (SupabaseConfiguration.isConfigured()) {
+                                                val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                                val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabasePaymentOperationsApi::class.java)
+                                                api.submitElectronicPayment(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                    SubmitSupabaseElectronicPaymentRequest(
+                                                        p_association_id = associationId,
+                                                        p_consumer_id = bill.consumer_id,
+                                                        p_bill_id = bill.bill_id,
+                                                        p_amount = paymentAmount,
+                                                        p_method = onlinePaymentMethod,
+                                                        p_transaction_reference = onlineTransactionReference.trim(),
+                                                        p_proof_storage_path = null,
+                                                        p_client_transaction_id = UUID.randomUUID().toString()
+                                                    ))
+                                                pendingOnlinePayments = api.pendingElectronicPayments(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                    associationFilter = "eq.$associationId").map { p ->
+                                                    PendingOnlinePaymentRecord(p.payment_id,p.consumer_id,p.account_number,p.consumer_name,p.amount,
+                                                        p.method,p.transaction_reference,p.proof_reference,p.has_proof_image,p.received_at,p.recorded_by_user_id)
+                                                }
+                                            } else {
+                                                val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
+                                                api.addOnlinePaymentForVerification("Bearer $token", OnlinePaymentEntryRequest(
+                                                    consumer_id = bill.consumer_id,
+                                                    amount = paymentAmount,
+                                                    method = onlinePaymentMethod,
+                                                    transaction_reference = onlineTransactionReference.trim()
+                                                ))
+                                                pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
+                                            }
                                             onlineTransactionReference = ""
                                             paymentOperationsStatus = "Online payment submitted to the verification queue. Do not mark it paid until the transfer is checked."
                                         } catch (_: Exception) {
@@ -1981,9 +2002,25 @@ private fun MeterReaderLocalScreen(
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
-                                            api.verifyOnlinePayment("Bearer $token", pending.payment_id, PaymentVerificationRequest(false, null, "Transfer could not be verified."))
-                                            pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
+                                            if (SupabaseConfiguration.isConfigured()) {
+                                                val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                                val api = ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabasePaymentOperationsApi::class.java)
+                                                api.reviewElectronicPayment(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                    ReviewSupabaseElectronicPaymentRequest(
+                                                        p_payment_id = pending.payment_id,
+                                                        p_approve = false,
+                                                        p_note = "Transfer could not be verified."
+                                                    ))
+                                                pendingOnlinePayments = api.pendingElectronicPayments(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                    associationFilter = "eq.$associationId").map { p ->
+                                                    PendingOnlinePaymentRecord(p.payment_id,p.consumer_id,p.account_number,p.consumer_name,p.amount,
+                                                        p.method,p.transaction_reference,p.proof_reference,p.has_proof_image,p.received_at,p.recorded_by_user_id)
+                                                }
+                                            } else {
+                                                val api = ApiClient.create(backendBaseUrl).create(PaymentApi::class.java)
+                                                api.verifyOnlinePayment("Bearer $token", pending.payment_id, PaymentVerificationRequest(false, null, "Transfer could not be verified."))
+                                                pendingOnlinePayments = api.pendingOnlinePayments("Bearer $token")
+                                            }
                                             paymentOperationsStatus = "Online payment rejected. The record and reviewer remain in the audit history."
                                         } catch (_: Exception) {
                                             paymentOperationsStatus = "Could not reject payment. Check payment.verify permission and connection."
