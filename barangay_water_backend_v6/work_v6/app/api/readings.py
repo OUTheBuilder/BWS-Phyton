@@ -621,11 +621,17 @@ def sync_status(actor: User = Depends(require_permission("reading.view")),
 def list_reading_conflicts(actor: User = Depends(require_permission("reading.view")),
                            db: Session = Depends(get_db)):
     association_id = _assoc(actor)
-    rows = db.query(ReadingSubmission, Consumer).join(
+    query = db.query(ReadingSubmission, Consumer).join(
         Consumer, (Consumer.id == ReadingSubmission.consumer_id) &
         (Consumer.association_id == association_id)).filter(
         ReadingSubmission.association_id == association_id,
-        ReadingSubmission.status == "DUPLICATE_REVIEW").order_by(ReadingSubmission.received_at).all()
+        ReadingSubmission.status == "DUPLICATE_REVIEW")
+    if not _can_access_all_readings(db, actor, association_id):
+        query = query.filter(ReadingSubmission.consumer_id.in_(
+            db.query(ReaderConsumerAssignment.consumer_id).filter(
+                ReaderConsumerAssignment.association_id == association_id,
+                ReaderConsumerAssignment.reader_user_id == actor.id)))
+    rows = query.order_by(ReadingSubmission.received_at).all()
     return [{"submission_id": str(sub.id), "client_submission_id": str(sub.client_submission_id),
              "consumer_id": str(sub.consumer_id), "account_number": consumer.account_number,
              "billing_period_id": str(sub.billing_period_id), "current_reading": str(sub.current_reading),
