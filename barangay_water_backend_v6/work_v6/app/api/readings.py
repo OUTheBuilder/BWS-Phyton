@@ -551,9 +551,16 @@ def sync_readings(data: SyncBatchIn,
         prior = db.query(ReadingCorrection).filter(
             ReadingCorrection.client_correction_id == correction_entry.client_correction_id).first()
         if prior:
-            results.append({"client_correction_id": str(correction_entry.client_correction_id),
-                            "status": "ALREADY_SYNCED" if prior.status != "PENDING" else "APPROVAL_REQUIRED",
-                            "correction_id": str(prior.id)})
+            # Idempotency keys are client supplied; never disclose another account's
+            # correction identifier or status when a key is reused across accounts.
+            if prior.association_id != association_id or prior.requested_by_user_id != actor.id:
+                results.append({"client_correction_id": str(correction_entry.client_correction_id),
+                                "status": "REJECTED",
+                                "reason": "Correction ID is already associated with another account."})
+            else:
+                results.append({"client_correction_id": str(correction_entry.client_correction_id),
+                                "status": "ALREADY_SYNCED" if prior.status != "PENDING" else "APPROVAL_REQUIRED",
+                                "correction_id": str(prior.id)})
             continue
         reading = db.query(MeterReading).filter(
             MeterReading.id == correction_entry.reading_id,
