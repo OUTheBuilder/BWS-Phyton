@@ -1704,7 +1704,7 @@ private fun MeterReaderLocalScreen(
                             ) { Text(if (savingManualPenalty) "Adding…" else "Add penalty to this bill") }
                             if (manualPenaltyStatus.isNotBlank()) Text(manualPenaltyStatus, style = MaterialTheme.typography.bodySmall)
                             OutlinedButton(
-                                enabled = !loadingBillPenaltyHistory && backendBaseUrl.isNotBlank(),
+                                enabled = !loadingBillPenaltyHistory && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = {
                                     loadingBillPenaltyHistory = true
