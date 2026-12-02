@@ -1657,22 +1657,41 @@ private fun MeterReaderLocalScreen(
                             Button(
                                 enabled = !savingManualPenalty &&
                                     manualPenaltyAmount.toBigDecimalOrNull()?.let { it > java.math.BigDecimal.ZERO } == true &&
-                                    manualPenaltyReason.trim().length >= 3 && backendBaseUrl.isNotBlank(),
+                                    manualPenaltyReason.trim().length >= 3 && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = {
                                     savingManualPenalty = true
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            ApiClient.create(backendBaseUrl)
-                                                .create(ph.barangaywatersystem.network.BillingApi::class.java)
-                                                .addManualPenalty("Bearer $token", ph.barangaywatersystem.network.ManualBillPenaltyRequest(
-                                                    bill_id = bill.bill_id,
-                                                    amount = manualPenaltyAmount.toBigDecimal().toPlainString(),
-                                                    reason = manualPenaltyReason.trim()
-                                                ))
-                                            outstandingBills = ApiClient.create(backendBaseUrl)
-                                                .create(PaymentApi::class.java).outstandingBills("Bearer $token").items
+                                            if (SupabaseConfiguration.isConfigured()) {
+                                                val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                                val api = ApiClient.create(SupabaseConfiguration.projectUrl)
+                                                    .create(ph.barangaywatersystem.network.SupabaseBillPenaltyApi::class.java)
+                                                api.addManualPenalty(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                    ph.barangaywatersystem.network.SupabaseManualBillPenaltyRequest(
+                                                        p_bill_id = bill.bill_id,
+                                                        p_amount = manualPenaltyAmount.toBigDecimal().toPlainString(),
+                                                        p_description = manualPenaltyReason.trim()
+                                                    ))
+                                                val paymentApi = ApiClient.create(SupabaseConfiguration.projectUrl)
+                                                    .create(SupabasePaymentOperationsApi::class.java)
+                                                outstandingBills = paymentApi.outstandingBills(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                    associationFilter = "eq.$associationId").map { x ->
+                                                    OutstandingBillRecord(x.bill_id,x.consumer_id,x.account_number,x.consumer_name,x.billing_period_id,
+                                                        x.total_amount,x.amount_paid,x.balance,x.due_at,x.status)
+                                                }
+                                            } else {
+                                                ApiClient.create(backendBaseUrl)
+                                                    .create(ph.barangaywatersystem.network.BillingApi::class.java)
+                                                    .addManualPenalty("Bearer $token", ph.barangaywatersystem.network.ManualBillPenaltyRequest(
+                                                        bill_id = bill.bill_id,
+                                                        amount = manualPenaltyAmount.toBigDecimal().toPlainString(),
+                                                        reason = manualPenaltyReason.trim()
+                                                    ))
+                                                outstandingBills = ApiClient.create(backendBaseUrl)
+                                                    .create(PaymentApi::class.java).outstandingBills("Bearer $token").items
+                                            }
                                             selectedPaymentBill = outstandingBills.firstOrNull { it.bill_id == bill.bill_id }
                                             manualPenaltyAmount = ""
                                             manualPenaltyReason = ""
@@ -1692,11 +1711,27 @@ private fun MeterReaderLocalScreen(
                                     scope.launch {
                                         try {
                                             val token = sessions.accessToken() ?: error("Session expired")
-                                            val result = ApiClient.create(backendBaseUrl)
-                                                .create(ph.barangaywatersystem.network.BillingApi::class.java)
-                                                .listBillPenalties("Bearer $token", bill.bill_id)
-                                            billPenaltyHistory = result.items
-                                            billPenaltyHistoryStatus = "Penalty history loaded · total ₱${result.penalty_total} · balance ₱${result.balance}."
+                                            if (SupabaseConfiguration.isConfigured()) {
+                                                val associationId = sessions.associationId() ?: error("No active association is linked to this account.")
+                                                val result = ApiClient.create(SupabaseConfiguration.projectUrl)
+                                                    .create(ph.barangaywatersystem.network.SupabaseBillPenaltyApi::class.java)
+                                                    .listBillPenalties(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                        associationFilter = "eq.$associationId", billFilter = "eq.${bill.bill_id}")
+                                                billPenaltyHistory = result.map { p ->
+                                                    ph.barangaywatersystem.network.BillPenaltyItem(p.id,p.amount,p.penalty_type,
+                                                        p.description,p.days_overdue,p.created_by_user_id,p.created_at)
+                                                }
+                                                val penaltyTotal = result.sumOf { it.amount.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO }
+                                                val balance = (bill.total_amount.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) +
+                                                    penaltyTotal - (bill.amount_paid.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO)
+                                                billPenaltyHistoryStatus = "Penalty history loaded · total ₱${penaltyTotal.setScale(2, java.math.RoundingMode.HALF_UP)} · balance ₱${balance.max(java.math.BigDecimal.ZERO).setScale(2, java.math.RoundingMode.HALF_UP)}."
+                                            } else {
+                                                val result = ApiClient.create(backendBaseUrl)
+                                                    .create(ph.barangaywatersystem.network.BillingApi::class.java)
+                                                    .listBillPenalties("Bearer $token", bill.bill_id)
+                                                billPenaltyHistory = result.items
+                                                billPenaltyHistoryStatus = "Penalty history loaded · total ₱${result.penalty_total} · balance ₱${result.balance}."
+                                            }
                                         } catch (_: Exception) {
                                             billPenaltyHistoryStatus = "Could not load penalty history. Check billing.view permission and connection."
                                         } finally { loadingBillPenaltyHistory = false }
