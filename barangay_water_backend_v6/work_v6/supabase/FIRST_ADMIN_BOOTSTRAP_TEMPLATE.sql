@@ -68,6 +68,37 @@ begin
   values(v_admin_id,v_association_id,true)
   on conflict(user_id,association_id) do update set is_active=true;
 
+  -- Ensure the standard Association Admin permission catalog exists even when
+  -- this is the first association created after migrations have been applied.
+  insert into public.permissions(code,description) values
+   ('roles.manage','Create association-scoped staff roles'),
+   ('roles.permissions.manage','Assign permission codes to association roles'),
+   ('staff.account.create','Create staff accounts'),
+   ('staff.manage','Deactivate staff membership in an association'),
+   ('consumer.manage','Manage association consumers'),
+   ('consumer.read','Read association consumer records'),
+   ('consumer.selfie.upload','Upload consumer selfie'),
+   ('reading.schedule.manage','Manage meter reading schedules'),
+   ('reading.assignment.manage','Manage meter reading assignments'),
+   ('reading.request','Request meter readings'),
+   ('reading.device.approve','Approve reader devices'),
+   ('announcement.manage','Manage association announcements'),
+   ('announcement.reply','Reply to announcements'),
+   ('announcement.comment.moderate','Moderate announcement comments'),
+   ('announcement.comment.delete.approve','Approve announcement comment deletion'),
+   ('billing.manage','Manage billing operations'),
+   ('payment.read','Read association payment records'),
+   ('payment.cash.record','Record cash payments'),
+   ('payment.verify','Verify electronic payments'),
+   ('payment.settings.manage','Manage association payment settings'),
+   ('penalty.manage','Manage bill penalties'),
+   ('disconnection.request','Request consumer disconnection'),
+   ('disconnection.approve','Approve disconnection requests'),
+   ('disconnection.execute','Record disconnection execution'),
+   ('meter.reading.correct.approve','Approve meter reading corrections'),
+   ('audit.read','Read association audit history')
+  on conflict(code) do nothing;
+
   -- Phase 21 seeds roles for associations that exist at migration time.
   -- This bootstrap may create a new association later, so ensure its admin role
   -- and the standard admin permission set exist here as well.
