@@ -38,6 +38,7 @@ import ph.barangaywatersystem.network.ApiConfiguration
 import ph.barangaywatersystem.network.DeviceEnrollRequest
 import ph.barangaywatersystem.network.PasswordChangeRequest
 import ph.barangaywatersystem.network.AuthApi
+import ph.barangaywatersystem.network.SupabaseEffectivePermissionsRequest
 import ph.barangaywatersystem.network.ConsumerApi
 import ph.barangaywatersystem.network.ConsumerRecord
 import ph.barangaywatersystem.network.ConsumerCreateRequest
@@ -126,6 +127,8 @@ private fun MeterReaderLocalScreen(
     var backendUrlMessage by remember { mutableStateOf("Backend not configured. Enter your hosted HTTPS API address when available.") }
     var password by remember { mutableStateOf("") }
     var profile by remember { mutableStateOf<StaffProfile?>(null) }
+    var effectivePermissions by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var permissionsLoaded by remember { mutableStateOf(false) }
     var availableAssociations by remember { mutableStateOf<List<SupabaseAssociationChoice>>(emptyList()) }
     var selectedAssociationId by remember { mutableStateOf(sessions.associationId().orEmpty()) }
     var associationMenuExpanded by remember { mutableStateOf(false) }
@@ -385,6 +388,46 @@ private fun MeterReaderLocalScreen(
             bluetoothPrintStatus = "Bluetooth permission was not granted. Digital receipts remain available in the app."
         }
     }
+    val canManagePaymentSettings = effectivePermissions.contains("payment.settings.manage")
+    val canViewPaymentOperations = effectivePermissions.any { it in setOf(
+        "payment.read", "payment.view", "payment.record", "payment.cash.record",
+        "payment.verify", "payment.electronic.submit"
+    ) }
+    val canRecordCashPayment = effectivePermissions.any { it in setOf("payment.record", "payment.cash.record") }
+    val canSubmitElectronicPayment = effectivePermissions.contains("payment.electronic.submit") ||
+        (!SupabaseConfiguration.isConfigured() && effectivePermissions.contains("payment.verify"))
+    val canVerifyElectronicPayment = effectivePermissions.contains("payment.verify")
+
+    LaunchedEffect(profile?.id, selectedAssociationId, profile?.association_id) {
+        effectivePermissions = emptySet()
+        permissionsLoaded = false
+        val signedIn = profile
+        if (signedIn != null && signedIn.must_change_password == false) {
+            try {
+                val token = sessions.accessToken() ?: error("Session expired")
+                if (SupabaseConfiguration.isConfigured()) {
+                    val associationId = selectedAssociationId.ifBlank { signedIn.association_id.orEmpty() }
+                    if (associationId.isNotBlank()) {
+                        effectivePermissions = ApiClient.create(SupabaseConfiguration.projectUrl)
+                            .create(ph.barangaywatersystem.network.SupabaseAuthApi::class.java)
+                            .myEffectivePermissions(SupabaseConfiguration.anonKey, "Bearer $token",
+                                SupabaseEffectivePermissionsRequest(associationId))
+                            .map { it.permission_code }.toSet()
+                    }
+                } else {
+                    effectivePermissions = ApiClient.create(backendBaseUrl)
+                        .create(AuthApi::class.java).myPermissions("Bearer $token").permissions.toSet()
+                }
+            } catch (_: Exception) {
+                effectivePermissions = emptySet()
+            } finally {
+                permissionsLoaded = true
+            }
+        } else {
+            permissionsLoaded = true
+        }
+    }
+
     val readings by dao.observeAll().collectAsState(initial = emptyList())
 
     LaunchedEffect(sessions) {
