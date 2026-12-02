@@ -622,7 +622,8 @@ def list_reading_conflicts(actor: User = Depends(require_permission("reading.vie
                            db: Session = Depends(get_db)):
     association_id = _assoc(actor)
     rows = db.query(ReadingSubmission, Consumer).join(
-        Consumer, Consumer.id == ReadingSubmission.consumer_id).filter(
+        Consumer, (Consumer.id == ReadingSubmission.consumer_id) &
+        (Consumer.association_id == association_id)).filter(
         ReadingSubmission.association_id == association_id,
         ReadingSubmission.status == "DUPLICATE_REVIEW").order_by(ReadingSubmission.received_at).all()
     return [{"submission_id": str(sub.id), "client_submission_id": str(sub.client_submission_id),
