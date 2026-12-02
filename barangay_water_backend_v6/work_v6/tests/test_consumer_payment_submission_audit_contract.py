@@ -7,7 +7,7 @@ PORTAL_API = ROOT / "app" / "api" / "consumer_portal.py"
 def test_consumer_online_payment_is_pending_until_treasurer_verification_and_is_audited():
     source = PORTAL_API.read_text(encoding="utf-8")
     endpoint = source.split('@router.post("/payments", status_code=201)', 1)[1]
-    creation = endpoint.split("payment = Payment(", 1)[1].split(")", 1)[0]
+    creation = endpoint.split("payment = Payment(", 1)[1].split("\n    )", 1)[0]
     audit = endpoint.split("db.add(AuditLog(", 1)[1].split("))", 1)[0]
 
     assert 'status="pending"' in creation
