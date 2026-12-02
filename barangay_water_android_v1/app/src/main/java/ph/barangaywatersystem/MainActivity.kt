@@ -19,6 +19,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -452,7 +454,7 @@ private fun MeterReaderLocalScreen(
     }
 
     Column(
-        Modifier.fillMaxSize().padding(16.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Card(
@@ -574,7 +576,9 @@ private fun MeterReaderLocalScreen(
             )
         } else {
             Text("Signed in: ${profile?.first_name} ${profile?.last_name} · ${profile?.account_type}")
-            Text("Association: ${profile?.association_id ?: "Not assigned"}")
+            val activeAssociationId = sessions.associationId() ?: profile?.association_id.orEmpty()
+            val activeAssociationName = availableAssociations.firstOrNull { it.id == activeAssociationId }?.name
+            Text("Association: ${activeAssociationName ?: if (activeAssociationId.isBlank()) "Not assigned" else activeAssociationId}")
             if (profile?.account_type != "consumer") {
             Button(
                 enabled = !enrolling && !profile!!.must_change_password && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
@@ -2320,7 +2324,7 @@ private fun MeterReaderLocalScreen(
     
         }
         Text("Saved local test readings (${readings.size})", style = MaterialTheme.typography.titleMedium)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(readings) { item ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
