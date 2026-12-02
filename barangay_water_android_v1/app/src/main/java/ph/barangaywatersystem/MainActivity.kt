@@ -1608,7 +1608,7 @@ private fun MeterReaderLocalScreen(
                                 }
                                 paymentOperationsStatus = "Loaded ${outstandingBills.size} outstanding bills and ${pendingOnlinePayments.size} pending online payments. Available actions depend on your assigned permissions."
                             } catch (_: Exception) {
-                                paymentOperationsStatus = "Could not load payment data. This account needs payment.record permission and backend connectivity."
+                                paymentOperationsStatus = "Could not load payment data. Check your payment access and backend connection."
                             } finally { loadingPaymentOperations = false }
                         }
                     }
@@ -1868,7 +1868,7 @@ private fun MeterReaderLocalScreen(
                                             onlineTransactionReference = ""
                                             paymentOperationsStatus = "Online payment submitted to the verification queue. Do not mark it paid until the transfer is checked."
                                         } catch (_: Exception) {
-                                            paymentOperationsStatus = "Could not submit online payment. Check payment.verify permission and transaction reference."
+                                            paymentOperationsStatus = "Could not submit online payment. Check your submission access, transaction reference, and connection."
                                         } finally { submittingPayment = false }
                                     }
                                 }
@@ -1879,7 +1879,7 @@ private fun MeterReaderLocalScreen(
                 Divider()
                 Text("Pending GCash / Maya verification", style = MaterialTheme.typography.titleMedium)
                 if (pendingOnlinePayments.isEmpty()) {
-                    Text("No pending online payments loaded, or this account does not have payment.verify permission.", style = MaterialTheme.typography.bodySmall)
+                    Text("No pending online payments are available, or your account cannot view the verification queue.", style = MaterialTheme.typography.bodySmall)
                 }
                 pendingOnlinePayments.forEach { pending ->
                     Card(Modifier.fillMaxWidth()) {
