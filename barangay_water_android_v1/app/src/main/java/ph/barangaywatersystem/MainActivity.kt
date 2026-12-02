@@ -1796,7 +1796,7 @@ private fun MeterReaderLocalScreen(
                                 singleLine = true
                             )
                             Button(
-                                enabled = !submittingPayment && paymentAmount.toBigDecimalOrNull()?.let { it > java.math.BigDecimal.ZERO && it <= (bill.balance.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) } == true,
+                                enabled = canRecordCashPayment && !submittingPayment && paymentAmount.toBigDecimalOrNull()?.let { it > java.math.BigDecimal.ZERO && it <= (bill.balance.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) } == true,
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = {
                                     submittingPayment = true
@@ -1871,7 +1871,7 @@ private fun MeterReaderLocalScreen(
                                 singleLine = true
                             )
                             Button(
-                                enabled = !submittingPayment && onlineTransactionReference.trim().length >= 3 &&
+                                enabled = canSubmitElectronicPayment && !submittingPayment && onlineTransactionReference.trim().length >= 3 &&
                                     paymentAmount.toBigDecimalOrNull()?.let { it > java.math.BigDecimal.ZERO && it <= (bill.balance.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) } == true,
                                 modifier = Modifier.fillMaxWidth(),
                                 onClick = {
@@ -1973,7 +1973,7 @@ private fun MeterReaderLocalScreen(
                             } else {
                                 matchingBills.forEach { bill ->
                                     TextButton(
-                                        enabled = verifyingPaymentId.isBlank(),
+                                        enabled = canVerifyElectronicPayment && verifyingPaymentId.isBlank(),
                                         onClick = {
                                             verifyingPaymentId = pending.payment_id
                                             scope.launch {
