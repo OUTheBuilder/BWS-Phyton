@@ -31,6 +31,9 @@ data class SupabaseProfileRecord(
 )
 data class SupabaseMembershipRecord(val association_id: String)
 data class SupabaseAssociationChoice(val id: String,val name: String)
+data class SupabaseEffectivePermissionRow(val permission_code: String)
+data class SupabaseEffectivePermissionsRequest(val p_association_id: String)
+
 data class SupabaseDeviceEnrollmentRequest(
     val p_association_id: String,
     val p_device_key: String,
@@ -95,6 +98,13 @@ interface SupabaseAuthApi {
         @Query("select") select: String = "id,name",
         @Query("id") idFilter: String
     ): List<SupabaseAssociationChoice>
+
+    @POST("rest/v1/rpc/get_my_effective_permissions")
+    suspend fun myEffectivePermissions(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Body request: SupabaseEffectivePermissionsRequest
+    ): List<SupabaseEffectivePermissionRow>
 
     @POST("rest/v1/rpc/request_reading_device_enrollment")
     suspend fun requestDeviceEnrollment(
