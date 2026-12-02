@@ -97,6 +97,14 @@ def _consumer_in_scope(db: Session, consumer_id: UUID, association_id: UUID) -> 
     return item
 
 
+def _current_meter_in_scope(db: Session, consumer_id: UUID, association_id: UUID):
+    return db.query(WaterMeter).filter(
+        WaterMeter.association_id == association_id,
+        WaterMeter.consumer_id == consumer_id,
+        WaterMeter.is_current.is_(True)
+    ).first()
+
+
 def _audit(db: Session, actor: User, association_id: UUID, action: str,
            entity_type: str, entity_id: UUID, summary: str):
     db.add(AuditLog(association_id=association_id, actor_user_id=actor.id,
@@ -255,11 +263,7 @@ def install_meter(consumer_id: UUID, data: MeterInstall,
                   db: Session = Depends(get_db)):
     association_id = _association_id(actor)
     consumer = _consumer_in_scope(db, consumer_id, association_id)
-    current = db.query(WaterMeter).filter(
-        WaterMeter.association_id == association_id,
-        WaterMeter.consumer_id == consumer.id,
-        WaterMeter.is_current.is_(True)
-    ).first()
+    current = _current_meter_in_scope(db, consumer.id, association_id)
     if current:
         raise HTTPException(409, "This consumer already has a current water meter. Use the replacement workflow.")
     if data.installed_at.tzinfo is None:
@@ -283,11 +287,7 @@ def replace_meter(consumer_id: UUID, data: MeterReplacement,
                   db: Session = Depends(get_db)):
     association_id = _association_id(actor)
     consumer = _consumer_in_scope(db, consumer_id, association_id)
-    old = db.query(WaterMeter).filter(
-        WaterMeter.association_id == association_id,
-        WaterMeter.consumer_id == consumer.id,
-        WaterMeter.is_current.is_(True)
-    ).first()
+    old = _current_meter_in_scope(db, consumer.id, association_id)
     if old is None:
         raise HTTPException(409, "No current meter exists for this consumer.")
     if data.replaced_at.tzinfo is None:
