@@ -124,7 +124,7 @@ Deno.serve(async (req: Request) => {
   }
 
   await admin.from("audit_logs").insert({
-    association_id: associationId, actor_user_id: userId,
+    association_id: associationId, actor_user_id: callerData.user.id,
     action: "organization.association.provisioned", entity_type: "association", entity_id: associationId,
     change_summary: "Association and initial Association Admin provisioned; temporary password requires change",
   });
