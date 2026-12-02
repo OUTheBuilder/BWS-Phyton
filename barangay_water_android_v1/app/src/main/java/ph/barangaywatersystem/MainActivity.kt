@@ -187,6 +187,7 @@ private fun MeterReaderLocalScreen(
     var consumerPortalStatus by remember { mutableStateOf("") }
     var loadingConsumerPortal by remember { mutableStateOf(false) }
     var submittingConsumerOnlinePayment by remember { mutableStateOf(false) }
+    var activeSection by remember { mutableStateOf("Home") }
     var showStaffManagement by remember { mutableStateOf(false) }
     var associationRoles by remember { mutableStateOf<List<AssociationRoleRecord>>(emptyList()) }
     var associationStaff by remember { mutableStateOf<List<AssociationStaffRecord>>(emptyList()) }
@@ -671,11 +672,20 @@ private fun MeterReaderLocalScreen(
             }
         }
 
-        if (profile?.account_type == "platform_admin" && SupabaseConfiguration.isConfigured() && !profile!!.must_change_password) {
+        if (profile != null && profile!!.must_change_password == false) {
+            val destinations = if (profile!!.account_type == "consumer") listOf("My Account") else listOf("Home", "Consumers", "Meter Readings", "Billing", "Staff & Roles", "Settings")
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                destinations.forEach { destination ->
+                    if (activeSection == destination) Button(onClick = { activeSection = destination }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) { Text(destination) }
+                    else OutlinedButton(onClick = { activeSection = destination }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)) { Text(destination) }
+                }
+            }
+        }
+        if (activeSection == "Home" && profile?.account_type == "platform_admin" && SupabaseConfiguration.isConfigured() && !profile!!.must_change_password) {
             PlatformAssociationProvisioningPanel(accessToken = sessions.accessToken().orEmpty())
         }
 
-        if (profile != null && SupabaseConfiguration.isConfigured() && !sessions.associationId().isNullOrBlank() && !profile!!.must_change_password) {
+        if (activeSection == "Home" && profile != null && SupabaseConfiguration.isConfigured() && !sessions.associationId().isNullOrBlank() && !profile!!.must_change_password) {
             SupabaseCommunityPanel(
                 associationId = sessions.associationId()!!,
                 accessToken = sessions.accessToken().orEmpty(),
@@ -725,7 +735,7 @@ private fun MeterReaderLocalScreen(
             }
         }
 
-        if (profile?.account_type == "consumer") {
+        if (activeSection == "My Account" && profile?.account_type == "consumer") {
             Text("My water account", style = MaterialTheme.typography.titleMedium)
             Button(
                 enabled = !loadingConsumerPortal && !profile!!.must_change_password && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()),
@@ -949,6 +959,7 @@ private fun MeterReaderLocalScreen(
                 }
             }
         } else {
+        if (activeSection == "Consumers") {
         Divider()
         if (profile != null && profile?.must_change_password == false) {
             OutlinedButton(
@@ -1232,7 +1243,8 @@ private fun MeterReaderLocalScreen(
                 }
             }
         }
-        if (profile?.account_type == "association_admin" || profile?.account_type == "staff" || profile?.account_type == "platform_admin") {
+        }
+        if (activeSection == "Staff & Roles" && (profile?.account_type == "association_admin" || profile?.account_type == "staff" || profile?.account_type == "platform_admin")) {
             Divider()
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
@@ -1531,7 +1543,7 @@ private fun MeterReaderLocalScreen(
                 }
             )
         }
-        if (profile != null && profile?.association_id != null && profile?.must_change_password == false) {
+        if (activeSection == "Settings" && profile != null && profile?.association_id != null && profile?.must_change_password == false) {
             Divider()
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
@@ -1626,7 +1638,7 @@ private fun MeterReaderLocalScreen(
                 Text("Online payments are limited to GCash and Maya. Meter readers must not collect or record electronic payments.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        if (profile != null && profile?.association_id != null && profile?.must_change_password == false) {
+        if (activeSection == "Billing" && profile != null && profile?.association_id != null && profile?.must_change_password == false) {
             Divider()
             OutlinedButton(
                 modifier = Modifier.fillMaxWidth(),
@@ -2137,6 +2149,8 @@ private fun MeterReaderLocalScreen(
                 Text("Cash payments are recorded by the signed-in staff member. Meter readers must not record GCash or Maya transfers. Online payments remain pending until a Treasurer verifies them.", style = MaterialTheme.typography.bodySmall)
             }
         }
+        }
+        if (activeSection == "Meter Readings" && profile != null && profile?.must_change_password == false) {
         Divider()
         Divider()
         Text("Billing period", style = MaterialTheme.typography.titleMedium)
@@ -2345,6 +2359,7 @@ private fun MeterReaderLocalScreen(
                     }
                 }
             }
+        }
         }
         }
     }
