@@ -1,7 +1,7 @@
 from uuid import uuid4
 import pytest
 from fastapi import HTTPException
-from app.api.consumers import _association_id, _consumer_in_scope
+from app.api.consumers import _association_id, _consumer_in_scope, _current_meter_in_scope
 
 
 class FakeUser:
@@ -65,4 +65,39 @@ def test_consumer_lookup_filters_both_consumer_and_association():
         "id": consumer_id,
         "association_id": association_id,
     }
+
+def test_current_meter_lookup_filters_by_consumer_and_association():
+    consumer_id = uuid4()
+    association_id = uuid4()
+
+    class CapturingQuery:
+        def __init__(self):
+            self.criteria = []
+
+        def filter(self, *criteria):
+            self.criteria.extend(criteria)
+            return self
+
+        def first(self):
+            return None
+
+    class FakeDB:
+        def __init__(self):
+            self.query_result = CapturingQuery()
+
+        def query(self, *args, **kwargs):
+            return self.query_result
+
+    db = FakeDB()
+    assert _current_meter_in_scope(db, consumer_id, association_id) is None
+
+    predicates = {
+        criterion.left.name: criterion.right.value
+        for criterion in db.query_result.criteria[:2]
+    }
+    assert predicates == {
+        "association_id": association_id,
+        "consumer_id": consumer_id,
+    }
+    assert len(db.query_result.criteria) == 3
 
