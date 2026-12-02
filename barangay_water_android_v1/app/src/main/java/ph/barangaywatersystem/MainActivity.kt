@@ -667,6 +667,10 @@ private fun MeterReaderLocalScreen(
             }
         }
 
+        if (profile?.account_type == "platform_admin" && SupabaseConfiguration.isConfigured() && !profile!!.must_change_password) {
+            PlatformAssociationProvisioningPanel(accessToken = sessions.accessToken().orEmpty())
+        }
+
         if (profile != null && SupabaseConfiguration.isConfigured() && !sessions.associationId().isNullOrBlank() && !profile!!.must_change_password) {
             SupabaseCommunityPanel(
                 associationId = sessions.associationId()!!,
