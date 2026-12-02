@@ -31,6 +31,8 @@ data class StaffProfile(
     val must_change_password: Boolean
 )
 
+data class EffectivePermissionsResponse(val permissions: List<String> = emptyList())
+
 data class PasswordChangeRequest(
     val current_password: String,
     val new_password: String
@@ -63,6 +65,9 @@ interface AuthApi {
 
     @GET("api/v1/auth/me")
     suspend fun me(@Header("Authorization") bearer: String): StaffProfile
+
+    @GET("api/v1/auth/me/permissions")
+    suspend fun myPermissions(@Header("Authorization") bearer: String): EffectivePermissionsResponse
 
     @POST("api/v1/reading-devices/enroll")
     suspend fun enrollDevice(
