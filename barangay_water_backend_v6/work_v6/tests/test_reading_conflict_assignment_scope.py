@@ -11,6 +11,6 @@ def test_conflict_list_is_limited_to_assigned_consumers_for_readers():
     )[0]
 
     assert "_can_access_all_readings(db, actor, association_id)" in endpoint
-    assert "ReadingConsumerAssignment.association_id == association_id" in endpoint
-    assert "ReadingConsumerAssignment.reader_user_id == actor.id" in endpoint
+    assert "ReaderConsumerAssignment.association_id == association_id" in endpoint
+    assert "ReaderConsumerAssignment.reader_user_id == actor.id" in endpoint
     assert "ReadingSubmission.consumer_id.in_(" in endpoint
