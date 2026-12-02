@@ -5,6 +5,11 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+val signingStoreFile = System.getenv("BWS_SIGNING_STORE_FILE").orEmpty()
+val signingStorePassword = System.getenv("BWS_SIGNING_PASSWORD").orEmpty()
+val signingKeyAlias = System.getenv("BWS_SIGNING_KEY_ALIAS").orEmpty()
+val signingKeyPassword = System.getenv("BWS_SIGNING_KEY_PASSWORD").orEmpty()
+
 android {
     namespace = "ph.barangaywatersystem"
     compileSdk = 35
@@ -17,6 +22,23 @@ android {
         buildConfigField("String", "BWS_API_BASE_URL", "\"${providers.gradleProperty("BWS_API_BASE_URL").orElse("").get()}\"")
         buildConfigField("String", "BWS_SUPABASE_URL", "\"${providers.gradleProperty("BWS_SUPABASE_URL").orElse("https://caidigwhqtiiedqixgcb.supabase.co/").get()}\"")
         buildConfigField("String", "BWS_SUPABASE_ANON_KEY", "\"${providers.gradleProperty("BWS_SUPABASE_ANON_KEY").orElse("sb_publishable_doUVz3gJfNYJpCXtx_TlKQ_ixCSJy1c").get()}\"")
+    }
+    signingConfigs {
+        if (signingStoreFile.isNotBlank() && signingStorePassword.isNotBlank() && signingKeyAlias.isNotBlank() && signingKeyPassword.isNotBlank()) {
+            create("release") {
+                storeFile = file(signingStoreFile)
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (signingStoreFile.isNotBlank() && signingStorePassword.isNotBlank() && signingKeyAlias.isNotBlank() && signingKeyPassword.isNotBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
