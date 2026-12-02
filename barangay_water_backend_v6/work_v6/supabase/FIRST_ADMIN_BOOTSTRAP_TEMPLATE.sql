@@ -68,11 +68,32 @@ begin
   values(v_admin_id,v_association_id,true)
   on conflict(user_id,association_id) do update set is_active=true;
 
+  -- Phase 21 seeds roles for associations that exist at migration time.
+  -- This bootstrap may create a new association later, so ensure its admin role
+  -- and the standard admin permission set exist here as well.
+  insert into public.roles(scope,barangay_id,association_id,name)
+  values('association',v_barangay_id,v_association_id,'Association Admin')
+  on conflict do nothing;
+
   select id into v_admin_role_id from public.roles
    where scope='association' and association_id=v_association_id and name='Association Admin';
   if v_admin_role_id is null then
-    raise exception 'Association Admin role is missing. Confirm Phase 21 migration completed.';
+    raise exception 'Could not create or find Association Admin role.';
   end if;
+
+  insert into public.role_permissions(role_id,permission_id)
+  select v_admin_role_id,p.id
+  from public.permissions p
+  where p.code=any(array[
+   'roles.manage','roles.permissions.manage','staff.account.create','staff.manage',
+   'consumer.manage','consumer.read','consumer.selfie.upload',
+   'reading.schedule.manage','reading.assignment.manage','reading.request','reading.device.approve',
+   'announcement.manage','announcement.reply','announcement.comment.moderate','announcement.comment.delete.approve',
+   'billing.manage','payment.read','payment.cash.record','payment.verify','payment.settings.manage',
+   'penalty.manage','disconnection.request','disconnection.approve','disconnection.execute',
+   'meter.reading.correct.approve','audit.read'
+  ])
+  on conflict do nothing;
 
   insert into public.user_role_assignments(user_id,role_id)
   values(v_admin_id,v_admin_role_id)
