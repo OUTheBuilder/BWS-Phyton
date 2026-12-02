@@ -814,7 +814,7 @@ def get_reading(reading_id: UUID,
     association_id = _assoc(actor)
     reading = db.query(MeterReading).filter(MeterReading.id == reading_id,
                                             MeterReading.association_id == association_id).first()
-    if reading is None:
+    if reading is None or not _reader_can_access(db, actor, reading.consumer_id, association_id):
         raise HTTPException(404, "Meter reading not found.")
     consumer = _consumer(db, reading.consumer_id, association_id)
     return {"reading_id": str(reading.id), "consumer_id": str(consumer.id),
@@ -836,7 +836,7 @@ def get_meter_reading_photo(
         MeterReading.id == reading_id,
         MeterReading.association_id == association_id,
     ).first()
-    if reading is None:
+    if reading is None or not _reader_can_access(db, actor, reading.consumer_id, association_id):
         raise HTTPException(404, "Meter reading not found.")
     submission = db.query(ReadingSubmission).filter(
         ReadingSubmission.linked_reading_id == reading.id,
@@ -860,7 +860,7 @@ def reading_history(reading_id: UUID,
     association_id = _assoc(actor)
     reading = db.query(MeterReading).filter(MeterReading.id == reading_id,
                                             MeterReading.association_id == association_id).first()
-    if reading is None:
+    if reading is None or not _reader_can_access(db, actor, reading.consumer_id, association_id):
         raise HTTPException(404, "Meter reading not found.")
     corrections = db.query(ReadingCorrection).filter(
         ReadingCorrection.reading_id == reading.id,
