@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from app.api.deps import get_current_user
 from app.core.security import verify_password, create_access_token
 from app.db.session import get_db
-from app.models.identity import User
+from app.models.identity import User, UserRole, Role, RolePermission, Permission
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
@@ -25,6 +26,9 @@ class UserResponse(BaseModel):
     consumer_id: str | None
     must_change_password: bool
 
+class EffectivePermissionsResponse(BaseModel):
+    permissions: list[str]
+
 @router.post("/login", response_model=TokenResponse)
 def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     user = db.query(User).filter(User.username == form.username).first()
@@ -41,3 +45,21 @@ def me(user: User = Depends(get_current_user)):
                         association_id=str(user.association_id) if user.association_id else None,
                         consumer_id=str(user.consumer_id) if user.consumer_id else None,
                         must_change_password=user.must_change_password)
+
+@router.get("/me/permissions", response_model=EffectivePermissionsResponse)
+def my_permissions(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Return permission codes from the user's assigned roles in their own tenant scope."""
+    scope_filter = or_(
+        Role.scope == "platform",
+        (Role.scope == "barangay") & (Role.barangay_id == user.barangay_id),
+        (Role.scope == "association") & (Role.association_id == user.association_id),
+    )
+    rows = (
+        db.query(Permission.code)
+        .join(RolePermission, RolePermission.permission_id == Permission.id)
+        .join(Role, Role.id == RolePermission.role_id)
+        .join(UserRole, UserRole.role_id == Role.id)
+        .filter(UserRole.user_id == user.id, scope_filter)
+        .all()
+    )
+    return EffectivePermissionsResponse(permissions=sorted({row[0] for row in rows}))
