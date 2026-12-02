@@ -2364,4 +2364,3 @@ private fun MeterReaderLocalScreen(
         }
         }
     }
-}
