@@ -613,7 +613,16 @@ private fun MeterReaderLocalScreen(
                 OutlinedTextField(currentPassword, { currentPassword = it }, label = { Text("Current / temporary password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(newPassword, { newPassword = it }, label = { Text("New password (at least 12 characters)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 OutlinedTextField(confirmPassword, { confirmPassword = it }, label = { Text("Confirm new password") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                Button(enabled = !changingPassword && currentPassword.isNotEmpty() && newPassword.length >= 12 && newPassword == confirmPassword && newPassword != currentPassword && (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank()), onClick = {
+                val passwordReady = currentPassword.isNotEmpty() &&
+                    newPassword.length >= 12 &&
+                    newPassword == confirmPassword &&
+                    newPassword != currentPassword &&
+                    (SupabaseConfiguration.isConfigured() || backendBaseUrl.isNotBlank())
+                if (currentPassword.isEmpty()) Text("Enter your current temporary password.", style = MaterialTheme.typography.bodySmall)
+                if (newPassword.isNotEmpty() && newPassword.length < 12) Text("Your new password needs at least 12 characters.", style = MaterialTheme.typography.bodySmall)
+                if (confirmPassword.isNotEmpty() && newPassword != confirmPassword) Text("The new password and confirmation do not match.", style = MaterialTheme.typography.bodySmall)
+                if (newPassword.isNotEmpty() && newPassword == currentPassword) Text("Choose a new password different from the temporary password.", style = MaterialTheme.typography.bodySmall)
+                Button(enabled = !changingPassword && passwordReady, onClick = {
                     changingPassword = true
                     passwordStatus = "Updating password…"
                     scope.launch {
@@ -629,7 +638,8 @@ private fun MeterReaderLocalScreen(
                             currentPassword = ""; newPassword = ""; confirmPassword = ""
                             passwordStatus = "Password changed. You can now use the app."
                         } catch (e: Exception) {
-                            passwordStatus = "Password change failed. Verify the current password and connection."
+                            val detail = e.message?.takeIf { it.isNotBlank() } ?: "No error details were returned."
+                            passwordStatus = "Password change failed: $detail"
                         } finally { changingPassword = false }
                     }
                 }) { Text(if (changingPassword) "Updating…" else "Change password") }
