@@ -622,25 +622,35 @@ private fun MeterReaderLocalScreen(
                 if (newPassword.isNotEmpty() && newPassword.length < 12) Text("Your new password needs at least 12 characters.", style = MaterialTheme.typography.bodySmall)
                 if (confirmPassword.isNotEmpty() && newPassword != confirmPassword) Text("The new password and confirmation do not match.", style = MaterialTheme.typography.bodySmall)
                 if (newPassword.isNotEmpty() && newPassword == currentPassword) Text("Choose a new password different from the temporary password.", style = MaterialTheme.typography.bodySmall)
-                Button(enabled = !changingPassword && passwordReady, onClick = {
-                    changingPassword = true
-                    passwordStatus = "Updating password…"
-                    scope.launch {
-                        try {
-                            if (SupabaseConfiguration.isConfigured()) {
-                                profile = SupabaseSessionRepository(sessions).changePassword(currentPassword, newPassword)
-                            } else {
-                                val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
-                                val token = sessions.accessToken() ?: error("Session expired")
-                                api.changePassword("Bearer $token", PasswordChangeRequest(currentPassword, newPassword))
-                                profile = api.me("Bearer $token")
-                            }
-                            currentPassword = ""; newPassword = ""; confirmPassword = ""
-                            passwordStatus = "Password changed. You can now use the app."
-                        } catch (e: Exception) {
-                            val detail = e.message?.takeIf { it.isNotBlank() } ?: "No error details were returned."
-                            passwordStatus = "Password change failed: $detail"
-                        } finally { changingPassword = false }
+                Button(enabled = !changingPassword, onClick = {
+                    if (!passwordReady) {
+                        passwordStatus = when {
+                            currentPassword.isEmpty() -> "Enter your current temporary password first."
+                            newPassword.length < 12 -> "Your new password must be at least 12 characters."
+                            newPassword != confirmPassword -> "The new password and confirmation do not match."
+                            newPassword == currentPassword -> "Choose a new password different from the temporary password."
+                            else -> "The secure backend connection is not configured."
+                        }
+                    } else {
+                        changingPassword = true
+                        passwordStatus = "Updating password…"
+                        scope.launch {
+                            try {
+                                if (SupabaseConfiguration.isConfigured()) {
+                                    profile = SupabaseSessionRepository(sessions).changePassword(currentPassword, newPassword)
+                                } else {
+                                    val api = ApiClient.create(backendBaseUrl).create(AuthApi::class.java)
+                                    val token = sessions.accessToken() ?: error("Session expired")
+                                    api.changePassword("Bearer $token", PasswordChangeRequest(currentPassword, newPassword))
+                                    profile = api.me("Bearer $token")
+                                }
+                                currentPassword = ""; newPassword = ""; confirmPassword = ""
+                                passwordStatus = "Password changed. You can now use the app."
+                            } catch (e: Exception) {
+                                val detail = e.message?.takeIf { it.isNotBlank() } ?: "No error details were returned."
+                                passwordStatus = "Password change failed: $detail"
+                            } finally { changingPassword = false }
+                        }
                     }
                 }) { Text(if (changingPassword) "Updating…" else "Change password") }
                 if (passwordStatus.isNotBlank()) Text(passwordStatus, style = MaterialTheme.typography.bodySmall)
