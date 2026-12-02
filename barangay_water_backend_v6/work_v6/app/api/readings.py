@@ -285,8 +285,10 @@ def completed_readings(billing_period_id: UUID,
                       actor: User = Depends(require_permission("reading.view")),
                       db: Session = Depends(get_db)):
     association_id = _assoc(actor)
-    query = db.query(MeterReading, Consumer, User).join(Consumer, Consumer.id == MeterReading.consumer_id).join(
-        User, User.id == MeterReading.meter_reader_user_id).filter(
+    query = db.query(MeterReading, Consumer, User).join(Consumer, (Consumer.id == MeterReading.consumer_id) &
+                  (Consumer.association_id == association_id)).join(
+        User, (User.id == MeterReading.meter_reader_user_id) &
+              (User.association_id == association_id)).filter(
         MeterReading.association_id == association_id,
         MeterReading.billing_period_id == billing_period_id)
     if not _can_access_all_readings(db, actor, association_id):
