@@ -37,15 +37,19 @@ fun SupabaseDisconnectionPanel(associationId: String, accessToken: String) {
     val anon=SupabaseConfiguration.anonKey
     val bearer="Bearer $accessToken"
 
+    suspend fun reloadQueue() {
+        try {
+            requests=api.listQueue(anon,bearer,associationFilter="eq.$associationId")
+            status="Loaded ${requests.size} disconnection requests."
+        } catch (_:Exception) {
+            status="Queue unavailable. Your account may not have disconnection permissions."
+        }
+    }
+
     fun refresh() {
         scope.launch {
             busy=true
-            try {
-                requests=api.listQueue(anon,bearer,associationFilter="eq.$associationId")
-                status="Loaded ${requests.size} disconnection requests."
-            } catch (_:Exception) {
-                status="Queue unavailable. Your account may not have disconnection permissions."
-            } finally { busy=false }
+            try { reloadQueue() } finally { busy=false }
         }
     }
 
@@ -69,7 +73,7 @@ fun SupabaseDisconnectionPanel(associationId: String, accessToken: String) {
                                     onPrimary={
                                         scope.launch {
                                             busy=true
-                                            try { api.review(anon,bearer,ReviewSupabaseDisconnectionRequest(item.id,true,"Approved by authorized association staff"));status="Disconnection approved for field execution.";refresh() }
+                                            try { api.review(anon,bearer,ReviewSupabaseDisconnectionRequest(item.id,true,"Approved by authorized association staff"));status="Disconnection approved for field execution.";reloadQueue() }
                                             catch(_:Exception){status="Approval failed. Requester cannot approve their own request."}
                                             finally{busy=false}
                                         }
@@ -77,7 +81,7 @@ fun SupabaseDisconnectionPanel(associationId: String, accessToken: String) {
                                     onSecondary={
                                         scope.launch {
                                             busy=true
-                                            try { api.review(anon,bearer,ReviewSupabaseDisconnectionRequest(item.id,false,"Rejected by authorized association staff"));status="Request rejected.";refresh() }
+                                            try { api.review(anon,bearer,ReviewSupabaseDisconnectionRequest(item.id,false,"Rejected by authorized association staff"));status="Request rejected.";reloadQueue() }
                                             catch(_:Exception){status="Rejection failed. Confirm disconnection.approve permission."}
                                             finally{busy=false}
                                         }
@@ -125,7 +129,7 @@ fun SupabaseDisconnectionPanel(associationId: String, accessToken: String) {
                             status=if(isDisconnect) "Physical disconnection recorded with your account and timestamp." else "Unable-to-disconnect result recorded."
                             pendingExecution=null
                             pendingResult=null
-                            refresh()
+                            reloadQueue()
                         } catch(_:Exception) {
                             status="Could not record field result. Confirm disconnection.execute permission and refresh the queue."
                         } finally { busy=false }
