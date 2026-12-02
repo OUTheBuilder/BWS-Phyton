@@ -18,6 +18,9 @@ jobs:
   assemble-debug:
     name: Assemble Android debug APK
     runs-on: ubuntu-latest
+    env:
+      BWS_RELEASE_KEYSTORE_BASE64: ${{ secrets.BWS_RELEASE_KEYSTORE_BASE64 }}
+      BWS_SIGNING_PASSWORD: ${{ secrets.BWS_SIGNING_PASSWORD }}
     defaults:
       run:
         working-directory: barangay_water_android_v1
