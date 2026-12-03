@@ -35,8 +35,6 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         val session = SessionStore(applicationContext)
         val token = session.accessToken() ?: return@withContext Result.failure()
         val dao = AppDatabase.get(applicationContext).readingDao()
-        val pending = dao.pendingBatch()
-        if (pending.isEmpty()) return@withContext Result.success()
 
         if (SupabaseConfiguration.isConfigured()) {
             val associationId = session.associationId()
@@ -48,6 +46,10 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 }
                 return@withContext Result.failure()
             }
+            // Never mix queued readings from different associations or devices in one request.
+            // Rows for another association/device remain queued until that context is selected.
+            val pending = dao.pendingBatch(associationId, enrolledDeviceId)
+            if (pending.isEmpty()) return@withContext Result.success()
             val api = try {
                 ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseFunctionsApi::class.java)
             } catch (_: Exception) { return@withContext Result.failure() }
