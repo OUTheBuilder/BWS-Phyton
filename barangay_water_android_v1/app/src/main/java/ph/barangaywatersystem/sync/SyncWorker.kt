@@ -39,11 +39,9 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
         if (SupabaseConfiguration.isConfigured()) {
             val associationId = session.associationId()
             val enrolledDeviceId = session.deviceId()
+            // Without a selected association and enrolled device there is no safe
+            // outbox scope. Leave every queued row untouched until the context is ready.
             if (associationId.isNullOrBlank() || enrolledDeviceId.isNullOrBlank()) {
-                pending.forEach {
-                    dao.updateSyncStatus(it.clientSubmissionId, "WAITING_DEVICE_APPROVAL",
-                        "Sign in, request device enrollment, and wait for administrator approval.")
-                }
                 return@withContext Result.failure()
             }
             // Never mix queued readings from different associations or devices in one request.
