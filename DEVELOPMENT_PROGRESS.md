@@ -24,3 +24,12 @@ Last verified backend repository state: `main` at `4cf29f870c27ae7b46b75a6f7842e
 ## Blockers / constraints
 
 Live-project and field validation require the project owner's Supabase configuration, provisioned test users/devices, and a controlled test environment. Release signing also requires the owner to configure stable signing secrets. Never commit service-role keys or other server secrets. Preserve the approved app icon and existing audit, isolation, permission, and synchronization rules.
+
+
+## 2026-12-05 — retry-safe offline meter photo uploads
+
+- Verified Android repair commit `9e7e714f847321992dacebdb657f80ec68e2b257` with successful workflow #47234495104; debug APK assembled and artifact uploaded.
+- Found a retry hazard in the offline outbox: meter photos use deterministic object paths based on association, consumer, and client submission ID, but Storage uploads explicitly disabled upsert. If a photo upload succeeded and the subsequent reading submission failed, a retry could fail on the already-existing object and never submit the reading.
+- Changed the authenticated Storage upload to `x-upsert: true`. Retries now replace the object at the same deterministic path rather than getting stuck on an existing object. The object remains in the private meter-reading bucket and still uses the user's access token and existing RLS policies.
+- Code commit: pending workflow verification (see the commit created for this entry).
+- Next: verify the Android build; then add focused tests for outbox association/device scoping and upload retry behavior. Live Supabase validation still requires provisioned test accounts/devices and a controlled project environment.
