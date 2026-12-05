@@ -18,7 +18,7 @@ interface SupabaseStorageApi {
         @Path(value = "objectPath", encoded = true) objectPath: String
     ): ResponseBody
 
-    @Headers("x-upsert: false")
+    @Headers("x-upsert: true")
     @POST("storage/v1/object/{bucket}/{objectPath}")
     suspend fun uploadPrivateObject(
         @Header("apikey") anonKey: String,
