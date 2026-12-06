@@ -2336,8 +2336,8 @@ private fun MeterReaderLocalScreen(
                         )
                         scope.launch {
                             try {
-                                if (dao.hasReadingForPeriod(row.consumerId, row.billingPeriodId)) {
-                                    message = "A local reading already exists for this consumer and billing period. Review the saved record instead of creating a duplicate."
+                                if (dao.hasReadingForPeriod(row.associationId, row.consumerId, row.billingPeriodId)) {
+                                    message = "A local reading already exists for this consumer and billing period in this association. Review the saved record instead of creating a duplicate."
                                 } else {
                                     dao.insert(row)
                                     if (profile != null && profile?.must_change_password == false) { onQueueSync(); message = "Saved locally and queued for server sync. Check the row status below for the confirmed result." } else { message = "Saved locally. Sign in and complete any required account setup before syncing." }
