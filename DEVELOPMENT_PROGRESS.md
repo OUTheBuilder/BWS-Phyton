@@ -33,3 +33,20 @@ Live-project and field validation require the project owner's Supabase configura
 - Changed the authenticated Storage upload to `x-upsert: true`. Retries now replace the object at the same deterministic path rather than getting stuck on an existing object. The object remains in the private meter-reading bucket and still uses the user's access token and existing RLS policies.
 - Code commit: pending workflow verification (see the commit created for this entry).
 - Next: verify the Android build; then add focused tests for outbox association/device scoping and upload retry behavior. Live Supabase validation still requires provisioned test accounts/devices and a controlled project environment.
+
+
+## 2026-12-06 — association-scoped local duplicate guard
+
+- Verified the latest prior Android workflow #47452831332 completed successfully, including debug APK assembly and artifact upload. No workflow was active before this change.
+- Found that the local duplicate-reading check queried only consumer ID and billing period. Although consumer IDs are expected to be globally unique, this omitted an explicit association boundary and could block a valid local reading if identifiers are reused across associations.
+- Updated the Room DAO duplicate query to include association ID and updated the meter-reading save flow to pass the active row association. No database schema change is required.
+- Code commits: DAO 1b128ec4c578175ef69de22442e1e38a57431c5f; UI caller 8e002125abf4c27d7a5a690c5b334faffebee786.
+- Android workflow #47587778931 was queued after the DAO commit; the UI caller commit is part of the same branch head. Do not treat this change as build-verified until the workflow completes.
+
+## Next unfinished milestones
+
+1. Verify Android workflow #47587778931 after the association-scoped duplicate guard change; repair any failure before feature work.
+2. Add automated tests for offline outbox association/device isolation, duplicate prevention, and retry behavior.
+3. Complete live Supabase deployment and role/isolation/offline conflict tests with provisioned test accounts and approved devices.
+4. Complete physical-device validation, including Bluetooth printing, session expiry, and end-to-end billing/payment/disconnection/announcement workflows.
+5. Review migrations and security policies, then complete backup/restore and release-signing validation.
