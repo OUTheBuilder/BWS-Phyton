@@ -55,11 +55,13 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
 
             return@withContext try {
                 val submissions = pending.map { row ->
-                    require(row.associationId == associationId) {
-                        "Reading belongs to a different association. Sign in to the correct association."
-                    }
-                    require(row.deviceId == enrolledDeviceId) {
-                        "Reading was captured on a different or unapproved device."
+                    require(ReadingSyncScope.contains(
+                        row.associationId,
+                        row.deviceId,
+                        associationId,
+                        enrolledDeviceId
+                    )) {
+                        "Reading does not match the active association and enrolled device."
                     }
                     val photoPath = uploadPhotoIfPresent(storage, token, row)
                     SupabaseReadingSubmission(
