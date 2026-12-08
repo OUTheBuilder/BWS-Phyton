@@ -50,3 +50,11 @@ Live-project and field validation require the project owner's Supabase configura
 3. Complete live Supabase deployment and role/isolation/offline conflict tests with provisioned test accounts and approved devices.
 4. Complete physical-device validation, including Bluetooth printing, session expiry, and end-to-end billing/payment/disconnection/announcement workflows.
 5. Review migrations and security policies, then complete backup/restore and release-signing validation.
+
+
+## 2026-12-08 — sync worker scope guard verification
+
+- Verified commit `8af21c99f2973475b61c7f72d58d06991a3a94d7`: Android workflow #305 (run 47925727806) completed successfully. The Android debug APK build and artifact upload steps both passed.
+- The sync worker now calls the same `ReadingSyncScope.contains` guard exercised by the unit tests before preparing each submission. The run produced the `barangay-water-debug-apk` artifact (about 10.2 MB); signed release upload was skipped because release-signing secrets are not configured.
+- Added two further negative tests for blank active association and device IDs in commit `287235073acb715f5b3347f8b33d5a88908e8caf`. These tests are pending their own CI run and must not yet be described as passing.
+- Remaining priority: verify the new tests, then expand coverage from the pure scope helper into DAO/outbox duplicate behavior and backend authorization. The app remains a development scaffold; no live Supabase tenant-isolation test, production security audit, or physical-device validation has been completed.
