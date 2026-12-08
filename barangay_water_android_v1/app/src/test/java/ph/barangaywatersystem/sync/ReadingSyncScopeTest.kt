@@ -28,4 +28,12 @@ class ReadingSyncScopeTest {
     @Test fun missingRowDeviceIsNotEligible() {
         assertFalse(ReadingSyncScope.contains("assoc-a", null, "assoc-a", "device-1"))
     }
+
+    @Test fun blankActiveAssociationIsNotEligible() {
+        assertFalse(ReadingSyncScope.contains("assoc-a", "device-1", " ", "device-1"))
+    }
+
+    @Test fun blankActiveDeviceIsNotEligible() {
+        assertFalse(ReadingSyncScope.contains("assoc-a", "device-1", "assoc-a", ""))
+    }
 }
