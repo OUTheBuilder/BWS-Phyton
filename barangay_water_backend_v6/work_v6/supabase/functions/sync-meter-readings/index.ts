@@ -1,6 +1,6 @@
 // Supabase Edge Function: sync-meter-readings
 // Client sends locally queued submissions; the database RPC performs all
-// tenant, device, assignment, idempotency, and earliest-capture checks atomically.
+// tenant, device, assignment, idempotency, and latest-valid-capture checks atomically.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
