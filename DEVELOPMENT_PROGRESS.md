@@ -58,3 +58,11 @@ Live-project and field validation require the project owner's Supabase configura
 - The sync worker now calls the same `ReadingSyncScope.contains` guard exercised by the unit tests before preparing each submission. The run produced the `barangay-water-debug-apk` artifact (about 10.2 MB); signed release upload was skipped because release-signing secrets are not configured.
 - Added two further negative tests for blank active association and device IDs in commit `287235073acb715f5b3347f8b33d5a88908e8caf`. These tests are pending their own CI run and must not yet be described as passing.
 - Remaining priority: verify the new tests, then expand coverage from the pure scope helper into DAO/outbox duplicate behavior and backend authorization. The app remains a development scaffold; no live Supabase tenant-isolation test, production security audit, or physical-device validation has been completed.
+
+
+## 2026-12-09 — latest-valid offline reading rule documentation alignment
+
+- Inspected current main branch and latest Android workflow before changes. Android workflow #306 (run 47957360841) completed successfully; debug APK assembly and artifact upload passed. The two added blank-context unit tests are included in tested commit 287235073acb715f5b3347f8b33d5a88908e8caf.
+- Reviewed the Phase 5 sync RPC and Phase 52 migration. Phase 52 intentionally changes conflict resolution to the latest valid device-captured timestamp, matching the approved product rule that the latest valid input is final. The Supabase README and Edge Function header still described the superseded earliest-timestamp rule.
+- Corrected both descriptions in commits ea9d2b5b8f7e1bce52f1824afe84c52b64bbc07f and 7a32352bee2a0d64be326f3981d082e484457e33. No SQL behavior or live database state was changed.
+- Next: run backend contract tests and add stronger database-level integration tests for latest-wins ordering, idempotent retries, and cross-association denial. Live validation still requires the owner to apply reviewed migrations and provide test accounts/devices in a controlled Supabase project.
