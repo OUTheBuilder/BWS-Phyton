@@ -80,7 +80,7 @@ Migration: `migrations/202611300005_phase5_reading_sync.sql`
 
 This adds the authenticated `sync_meter_reading_submissions(jsonb)` database RPC and tenant-safe submission links. It accepts batches of 1–100 queued readings, verifies the signed-in reader's association permission, authorized device ownership, consumer assignment (or broader reading permission), active billing period, and active consumer. Each local submission ID is idempotent: retrying the same submission returns its stored result instead of creating another reading.
 
-For competing offline devices, the earliest valid device-captured timestamp is kept as the accepted reading. Later submissions are retained and flagged as duplicates. If an earlier-captured reading arrives after a later one, the accepted reading is updated and the former accepted submission is marked duplicate. Sync events preserve the actor and result.
+For competing offline devices, the latest valid device-captured timestamp is kept as the accepted reading, matching the current product rule that the latest valid input is final. Earlier submissions are retained and flagged as duplicates. If a later-captured valid reading arrives after an earlier one, the accepted reading is updated and the former accepted submission is marked duplicate. Equal timestamps do not replace the existing accepted reading. Sync events preserve the actor and result. Phase 52 (20261202105200_phase52_latest_valid_reading_wins.sql) changes the Phase 5 conflict comparison and status descriptions to enforce this rule; apply Phase 52 after Phase 5.
 
 Edge Function: `functions/sync-meter-readings/index.ts`
 
