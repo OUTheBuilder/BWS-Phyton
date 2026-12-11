@@ -66,3 +66,12 @@ Live-project and field validation require the project owner's Supabase configura
 - Reviewed the Phase 5 sync RPC and Phase 52 migration. Phase 52 intentionally changes conflict resolution to the latest valid device-captured timestamp, matching the approved product rule that the latest valid input is final. The Supabase README and Edge Function header still described the superseded earliest-timestamp rule.
 - Corrected both descriptions in commits ea9d2b5b8f7e1bce52f1824afe84c52b64bbc07f and 7a32352bee2a0d64be326f3981d082e484457e33. No SQL behavior or live database state was changed.
 - Next: run backend contract tests and add stronger database-level integration tests for latest-wins ordering, idempotent retries, and cross-association denial. Live validation still requires the owner to apply reviewed migrations and provide test accounts/devices in a controlled Supabase project.
+
+
+## 2026-12-11 — legacy FastAPI offline conflict rule aligned
+
+- Corrected a confirmed inconsistency in the legacy FastAPI sync path: it previously promoted an earlier device-captured submission before bill issuance, contrary to the approved latest-valid-reading-wins rule.
+- The resolution helper now promotes a later captured candidate only while no bill has been issued; older/equal candidates and all post-bill conflicts remain in manual review.
+- Updated the API comparison, helper documentation, and unit contract test.
+- Commits: helper `16722a98e9f9321ae531daaf500414889ceb8d30`; test `112940e2e8a6b8a950120f146ccc913659ec580e`; API `9393508b5fcca114b988de879894c09d292df9a4`.
+- Verification pending: backend CI must run against the resulting main branch before this correction is considered verified. Live PostgreSQL concurrency and tenant-isolation tests remain required.
