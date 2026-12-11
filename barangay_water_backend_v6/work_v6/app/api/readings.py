@@ -379,10 +379,10 @@ def sync_readings(data: SyncBatchIn,
             MeterReading.billing_period_id == period.id).first()
         has_issued_bill = bool(existing_reading and db.query(Bill.id).filter(
             Bill.association_id == association_id, Bill.meter_reading_id == existing_reading.id).first())
-        earlier_capture_candidate = bool(existing_reading and
-                                         _utc(entry.device_captured_at) < _utc(existing_reading.device_captured_at))
-        resolution = existing_reading_resolution(bool(existing_reading), earlier_capture_candidate, has_issued_bill)
-        promote_earlier_capture = resolution == "PROMOTE_EARLIER"
+        later_capture_candidate = bool(existing_reading and
+                                       _utc(entry.device_captured_at) > _utc(existing_reading.device_captured_at))
+        resolution = existing_reading_resolution(bool(existing_reading), later_capture_candidate, has_issued_bill)
+        promote_later_capture = resolution == "PROMOTE_LATER"
         needs_duplicate_review = resolution == "DUPLICATE_REVIEW"
         photo_image = None
         if entry.photo_image_base64:
@@ -424,8 +424,8 @@ def sync_readings(data: SyncBatchIn,
             submission.resolution_note = note
             _audit(db, actor, association_id, "reading.duplicate.flag", "reading_submission", submission.id,
                    f"Conflicting offline submission for consumer {consumer.account_number}; accepted reading retained")
-        elif promote_earlier_capture:
-            # Deterministic earliest-captured reading wins while the bill is still unissued.
+        elif promote_later_capture:
+            # The latest valid device-captured reading wins while the bill is still unissued.
             # The previous accepted submission is retained and explicitly reclassified.
             prior_submission = db.query(ReadingSubmission).filter(
                 ReadingSubmission.linked_reading_id == existing_reading.id,
