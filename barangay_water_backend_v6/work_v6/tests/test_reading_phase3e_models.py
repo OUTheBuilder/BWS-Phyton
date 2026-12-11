@@ -46,8 +46,8 @@ def test_correction_approval_threshold():
     assert correction_requires_approval(0, True) is True
 
 
-def test_competing_offline_readings_use_earliest_capture_before_bill_issue():
+def test_competing_offline_readings_use_latest_capture_before_bill_issue():
     assert existing_reading_resolution(False, False, False) == "ACCEPT_NEW"
-    assert existing_reading_resolution(True, True, False) == "PROMOTE_EARLIER"
+    assert existing_reading_resolution(True, True, False) == "PROMOTE_LATER"
     assert existing_reading_resolution(True, False, False) == "DUPLICATE_REVIEW"
     assert existing_reading_resolution(True, True, True) == "DUPLICATE_REVIEW"
