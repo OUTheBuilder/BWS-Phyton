@@ -75,3 +75,12 @@ Live-project and field validation require the project owner's Supabase configura
 - Updated the API comparison, helper documentation, and unit contract test.
 - Commits: helper `16722a98e9f9321ae531daaf500414889ceb8d30`; test `112940e2e8a6b8a950120f146ccc913659ec580e`; API `9393508b5fcca114b988de879894c09d292df9a4`.
 - Verification pending: backend CI must run against the resulting main branch before this correction is considered verified. Live PostgreSQL concurrency and tenant-isolation tests remain required.
+
+## 2026-12-12 — legacy FastAPI sync CI repair
+
+- Inspected backend workflow #291 (run 48681481938). It failed in the backend test step: 5 failed, 162 passed. The failures exposed a stale variable name from the old earliest-capture implementation (promote_earlier_capture) and an outdated test expectation that a later capture should be held for duplicate review.
+- Fixed the sync endpoint to use the current promote_later_capture decision consistently, link offline correction history to the resolved reading in both create/promote branches, and remove the undefined earlier-capture note variable. Updated audit action wording to latest-capture promotion.
+- Updated integration coverage: a newer capture is promoted while the bill is unissued; an older capture remains in duplicate review without replacing it; equal-time submissions remain explicitly reviewable by an authorized conflict decision.
+- Commits: API repair 213037bf6b59fc61280526456d740c2d8aea6c1b; integration tests b7c69aca395582a8b6bd10857e787b99060d8d2a.
+- Verification: backend workflow run has not yet been returned for the test commit by the GitHub Actions lookup. Do not consider this fix verified until the backend test job, Compose validation, and image build pass.
+- Next: verify backend CI. If passing, add issued-bill conflict coverage and database-level tenant isolation/concurrency tests. Live PostgreSQL/Supabase validation remains dependent on the owner's provisioned test environment and credentials.
