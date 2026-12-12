@@ -419,8 +419,9 @@ def sync_readings(data: SyncBatchIn,
         device.last_seen_at = datetime.now(timezone.utc)
         if needs_duplicate_review:
             status_value = "DUPLICATE_REVIEW"
-            note = ("Earlier device timestamp received after bill issuance; manual review required." if earlier_capture_candidate
-                    else "A reading already exists; later/equal or competing submission preserved for review.")
+            note = ("A bill has already been issued or the submitted capture is not newer; manual review is required."
+                    if has_issued_bill or (existing_reading and not promote_later_capture)
+                    else "A competing submission was preserved for manual review.")
             submission.resolution_note = note
             _audit(db, actor, association_id, "reading.duplicate.flag", "reading_submission", submission.id,
                    f"Conflicting offline submission for consumer {consumer.account_number}; accepted reading retained")
@@ -446,8 +447,8 @@ def sync_readings(data: SyncBatchIn,
             submission.linked_reading_id = existing_reading.id
             submission.status = "SYNCED"
             status_value = "SYNCED"
-            _audit(db, actor, association_id, "reading.earlier_capture.promote", "meter_reading", existing_reading.id,
-                   f"Promoted earlier captured submission {entry.client_submission_id}; preserved prior value {previous_value} captured {previous_capture}")
+            _audit(db, actor, association_id, "reading.latest_capture.promote", "meter_reading", existing_reading.id,
+                   f"Promoted latest captured submission {entry.client_submission_id}; preserved prior value {previous_value} captured {previous_capture}")
         else:
             reading = MeterReading(client_transaction_id=entry.client_submission_id,
                                    association_id=association_id, consumer_id=consumer.id,
@@ -465,6 +466,7 @@ def sync_readings(data: SyncBatchIn,
                    f"Accepted offline/online reading for {consumer.account_number}; device {device.device_name}")
         pending_offline_corrections = 0
         if status_value == "SYNCED" and entry.local_edits:
+            resolved_reading = existing_reading if promote_later_capture else reading
             moved_on_before_sync = db.query(MeterReading.id).filter(
                 MeterReading.association_id == association_id,
                 MeterReading.meter_reader_user_id == actor.id,
@@ -480,7 +482,7 @@ def sync_readings(data: SyncBatchIn,
                 correction_status = "PENDING" if needs_approval else "APPLIED"
                 correction = ReadingCorrection(
                     client_correction_id=edit.client_correction_id,
-                    association_id=association_id, reading_id=(existing_reading.id if promote_earlier_capture else reading.id),
+                    association_id=association_id, reading_id=resolved_reading.id,
                     requested_by_user_id=actor.id, old_value=correction_cursor,
                     new_value=edit.new_value, reason=edit.reason, edit_number=edit_number,
                     requires_approval=needs_approval, status=correction_status,
@@ -491,10 +493,7 @@ def sync_readings(data: SyncBatchIn,
                 if needs_approval:
                     pending_offline_corrections += 1
                 else:
-                    if promote_earlier_capture:
-                        existing_reading.current_reading = edit.new_value
-                    else:
-                        reading.current_reading = edit.new_value
+                    resolved_reading.current_reading = edit.new_value
                 correction_cursor = edit.new_value
                 _audit(db, actor, association_id, "reading.offline_correction." + correction_status.lower(),
                        "reading_correction", correction.id,
