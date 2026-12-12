@@ -106,26 +106,27 @@ def test_fourth_offline_edit_waits_for_approval(reading_env):
     assert db.query(MeterReading).one().current_reading == Decimal("104.000")
 
 
-def test_duplicate_submission_and_earlier_capture_resolution(reading_env):
+def test_latest_capture_wins_and_older_capture_requires_review(reading_env):
     db, reader, consumer, period, device, now = reading_env
     first = _submission(consumer, period, device, now + timedelta(minutes=2), "120")
     accepted = sync_readings(SyncBatchIn(submissions=[first]), reader, db)
     assert accepted["results"][0]["status"] == "SYNCED"
     later = _submission(consumer, period, device, now + timedelta(minutes=3), "121")
-    duplicate = sync_readings(SyncBatchIn(submissions=[later]), reader, db)
-    assert duplicate["results"][0]["status"] == "DUPLICATE_REVIEW"
-    earlier = _submission(consumer, period, device, now + timedelta(minutes=1), "119")
-    promoted = sync_readings(SyncBatchIn(submissions=[earlier]), reader, db)
+    promoted = sync_readings(SyncBatchIn(submissions=[later]), reader, db)
     assert promoted["results"][0]["status"] == "SYNCED"
-    assert db.query(MeterReading).one().current_reading == Decimal("119.000")
+    assert db.query(MeterReading).one().current_reading == Decimal("121.000")
     assert db.query(ReadingSubmission).filter_by(client_submission_id=first.client_submission_id).one().status == "DUPLICATE_REVIEW"
+    earlier = _submission(consumer, period, device, now + timedelta(minutes=1), "119")
+    duplicate = sync_readings(SyncBatchIn(submissions=[earlier]), reader, db)
+    assert duplicate["results"][0]["status"] == "DUPLICATE_REVIEW"
+    assert db.query(MeterReading).one().current_reading == Decimal("121.000")
 
 
 def test_admin_conflict_resolution_is_audited_and_not_silent(reading_env):
     db, reader, consumer, period, device, now = reading_env
     first = _submission(consumer, period, device, now + timedelta(minutes=2), "120")
     sync_readings(SyncBatchIn(submissions=[first]), reader, db)
-    candidate = _submission(consumer, period, device, now + timedelta(minutes=3), "121")
+    candidate = _submission(consumer, period, device, now + timedelta(minutes=2), "121")
     sync_readings(SyncBatchIn(submissions=[candidate]), reader, db)
     conflict = db.query(ReadingSubmission).filter_by(client_submission_id=candidate.client_submission_id).one()
     decision = resolve_reading_conflict(conflict.id, "accept_candidate", reader, db)
