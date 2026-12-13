@@ -9,7 +9,7 @@ Development backend scaffold. **Not production-ready.** This release adds the Ph
 - Per-user Android device enrollment. New devices start as `pending`; authorized association staff can activate or revoke them.
 - Batch sync endpoint with stable client UUID idempotency keys, per-item results, server receive timestamps, and retained submission records.
 - One accepted meter reading per consumer and billing period remains enforced by the existing unique database constraint.
-- Competing submissions are preserved for review. An earlier device-captured submission can be promoted with an audit event only if a bill has not yet been issued; after bill issuance the conflict requires manual review. Device time is not cryptographic proof.
+- Competing submissions are preserved for review. A later valid device-captured submission may replace the accepted reading only while no bill has been issued; an earlier or equal timestamp does not replace it. Once a bill exists, competing submissions require manual review. Device time is evidence, not cryptographic proof. Device time is not cryptographic proof.
 - Reading correction history with old/new values, reason, edit number, requester, approver, device-captured timestamp, and server timestamps.
 - Offline edit history can be included with the initial reading submission; first three edits apply automatically unless the reader has already moved on, and later edits wait for approval.
 - First three corrections may be applied without separate approval. Fourth and later corrections require `reading.correct.approve` permission.
@@ -74,7 +74,7 @@ Tests require the dependencies in both requirements files. PostgreSQL-specific b
 
 ## Android offline integration
 
-The repository includes an early Android meter-reading test app with local SQLite storage and a WorkManager sync scaffold. The Android client is not yet integrated with live authentication, device enrollment, assigned-consumer download, or the backend sync endpoint. Camera/photo retention, offline correction/conflict UI, and Bluetooth printing also remain incomplete. See `docs/PHASE_3E_ANDROID_OFFLINE_CONTRACT.md` for the server contract.
+The Android project includes local Room storage and WorkManager synchronization scaffolding, including association/device-scoped queued submissions to the configured Supabase sync Edge Function. Live authentication, device approval, assignment enforcement, and field behavior still require controlled validation. Camera/photo retention, offline correction/conflict UI, and Bluetooth printing also remain incomplete. See `docs/PHASE_3E_ANDROID_OFFLINE_CONTRACT.md` for the server contract.
 
 ## Important limitations before production
 
