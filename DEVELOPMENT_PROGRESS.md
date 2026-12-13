@@ -84,3 +84,12 @@ Live-project and field validation require the project owner's Supabase configura
 - Commits: API repair 213037bf6b59fc61280526456d740c2d8aea6c1b; integration tests b7c69aca395582a8b6bd10857e787b99060d8d2a.
 - Verification: backend workflow run has not yet been returned for the test commit by the GitHub Actions lookup. Do not consider this fix verified until the backend test job, Compose validation, and image build pass.
 - Next: verify backend CI. If passing, add issued-bill conflict coverage and database-level tenant isolation/concurrency tests. Live PostgreSQL/Supabase validation remains dependent on the owner's provisioned test environment and credentials.
+
+
+## 2026-12-13 — backend CI verified and offline contract corrected
+
+- Verified backend workflow #293 (run 48903083684) completed successfully: backend tests, Docker Compose validation, and backend image build all passed.
+- Re-audited the backend README and Android offline contract against the Phase 52 migration, FastAPI sync endpoint, and Android Supabase sync worker.
+- Corrected stale statements describing the superseded earliest-timestamp rule and stale claims that the Android client had no Supabase sync scaffolding. Documentation now distinguishes latest-valid-capture behavior before bill issue from manual review after bill issue, and avoids claiming live/field validation.
+- No live Supabase database or production data was changed.
+- Next: add PostgreSQL-backed integration coverage for competing offline submissions racing with bill issuance and cross-association denial. Current CI and SQL source-contract tests do not replace live PostgreSQL concurrency/RLS tests.
