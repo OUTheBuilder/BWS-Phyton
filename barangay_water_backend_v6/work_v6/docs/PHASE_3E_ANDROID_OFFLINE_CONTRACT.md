@@ -1,6 +1,6 @@
 # Phase 3E – Android Offline Meter Reading Contract
 
-This repository is the **FastAPI backend**. It now defines the server API and data rules for an Android offline-first client. It does not contain a compiled Android application or Bluetooth printer implementation. The Android app must implement the local database and WorkManager integration described here before real-device offline testing.
+This repository is the **FastAPI backend**. It now defines the server API and data rules for an Android offline-first client. It does not contain a compiled Android application or Bluetooth printer implementation. The Android project implements local Room persistence and WorkManager synchronization scaffolding; the contract below describes required behavior and remaining validation before field release.
 
 ## Local SQLite requirements
 
@@ -41,7 +41,7 @@ Keep every edit in `reading_edit_history`; do not replace the earlier value in l
 
 ## Important timestamps and conflicts
 
-Send `device_captured_at` as an ISO-8601 timestamp including a timezone offset. The server also records `received_at`. Device clocks can be inaccurate or changed, so a client timestamp is retained as evidence but is not cryptographic proof. If a submission with an earlier captured timestamp arrives after a later one, the backend promotes it only when no bill has been issued yet and records an audit event; if a bill already exists, it flags the conflict for manual review. Never silently overwrite a reading.
+Send `device_captured_at` as an ISO-8601 timestamp including a timezone offset. The server also records `received_at`. Device clocks can be inaccurate or changed, so a client timestamp is retained as evidence but is not cryptographic proof. The approved rule is latest valid device-captured timestamp wins only before a bill is issued. A later valid capture may replace the accepted reading while unbilled, with the former submission retained and marked superseded. Earlier or equal timestamps remain in conflict review. After bill issuance, no competing submission silently changes the billed reading; authorized manual review is required, with history and audit events preserved.
 
 ## API request example
 
@@ -79,4 +79,4 @@ When local edits are included with a first submission, provide the starting valu
 
 ## Remaining Android work before field testing
 
-The Android project must implement and test SQLite persistence, background sync, camera/photo retention, assignment download, offline correction UI, conflict review UI, and the staff login/device enrollment screens. This backend ZIP alone can be tested through its API, but it cannot yet demonstrate offline operation on an Android phone.
+Remaining Android validation includes Room outbox transaction tests, background retry tests, camera/photo retention, assignment download and enforcement, offline correction and conflict review UI, staff login/device enrollment, and physical-device testing. This backend ZIP alone can be tested through its API, but it cannot yet demonstrate offline operation on an Android phone.
