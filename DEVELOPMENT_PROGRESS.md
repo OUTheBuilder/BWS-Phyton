@@ -93,3 +93,11 @@ Live-project and field validation require the project owner's Supabase configura
 - Corrected stale statements describing the superseded earliest-timestamp rule and stale claims that the Android client had no Supabase sync scaffolding. Documentation now distinguishes latest-valid-capture behavior before bill issue from manual review after bill issue, and avoids claiming live/field validation.
 - No live Supabase database or production data was changed.
 - Next: add PostgreSQL-backed integration coverage for competing offline submissions racing with bill issuance and cross-association denial. Current CI and SQL source-contract tests do not replace live PostgreSQL concurrency/RLS tests.
+
+
+## 2026-12-14 — issued-bill offline conflict regression test
+
+- Added an integration test that issues a bill against an accepted reading, then submits a later-captured offline candidate.
+- The test asserts the bill-linked reading remains unchanged, the competing submission is retained as DUPLICATE_REVIEW, and the original accepted submission remains in history.
+- Test commit: 373f9a53150df7dd3e8f628026610148f6006248. Backend workflow verification is pending; do not treat this scenario as verified until backend CI passes.
+- Next: add PostgreSQL-backed race coverage for bill issuance versus offline sync and run cross-association RLS tests against a provisioned Supabase test project. SQLite integration tests and SQL source-contract checks do not prove PostgreSQL concurrency or live RLS behavior.
