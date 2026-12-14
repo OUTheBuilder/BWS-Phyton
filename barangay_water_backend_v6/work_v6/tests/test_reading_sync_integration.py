@@ -12,7 +12,7 @@ from app.models.organization import Barangay, Association
 from app.models.identity import User
 from app.models.operations import (
     Consumer, BillingPeriod, ReadingDevice, ReaderConsumerAssignment,
-    MeterReading, ReadingCorrection, ReadingSubmission,
+    MeterReading, ReadingCorrection, ReadingSubmission, Bill,
 )
 from app.api.readings import (
     OfflineEditIn, ReadingSubmissionIn, SyncBatchIn, SyncCorrectionIn, sync_readings,
@@ -197,3 +197,27 @@ def test_completed_readings_never_joins_foreign_association_profiles(reading_env
     result = completed_readings(period.id, reader, db)
 
     assert result == []
+
+def test_later_offline_capture_after_bill_issue_is_preserved_for_review(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    original = _submission(consumer, period, device, now + timedelta(minutes=2), "120")
+    accepted = sync_readings(SyncBatchIn(submissions=[original]), reader, db)
+    assert accepted["results"][0]["status"] == "SYNCED"
+    reading = db.query(MeterReading).one()
+    db.add(Bill(
+        association_id=consumer.association_id, consumer_id=consumer.id,
+        billing_period_id=period.id, meter_reading_id=reading.id,
+        rate_plan_id=uuid4(), rate_snapshot='{"plan":"test","unit_rate":"10.00"}',
+        total_amount=Decimal("200.00"), due_at=now + timedelta(days=10), status="issued",
+    ))
+    db.commit()
+    later = _submission(consumer, period, device, now + timedelta(minutes=5), "125")
+    result = sync_readings(SyncBatchIn(submissions=[later]), reader, db)
+    assert result["results"][0]["status"] == "DUPLICATE_REVIEW"
+    db.refresh(reading)
+    assert reading.current_reading == Decimal("120.000")
+    conflict = db.query(ReadingSubmission).filter_by(client_submission_id=later.client_submission_id).one()
+    assert conflict.status == "DUPLICATE_REVIEW"
+    assert conflict.linked_reading_id == reading.id
+    assert conflict.resolution_note and "bill" in conflict.resolution_note.lower()
+    assert db.query(ReadingSubmission).filter_by(client_submission_id=original.client_submission_id).one().status == "SYNCED"
