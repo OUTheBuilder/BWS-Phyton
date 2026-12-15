@@ -12,7 +12,7 @@ from app.models.organization import Barangay, Association
 from app.models.identity import User
 from app.models.operations import (
     Consumer, BillingPeriod, ReadingDevice, ReaderConsumerAssignment,
-    MeterReading, ReadingCorrection, ReadingSubmission, Bill,
+    MeterReading, ReadingCorrection, ReadingSubmission, Bill, AuditLog,
 )
 from app.api.readings import (
     OfflineEditIn, ReadingSubmissionIn, SyncBatchIn, SyncCorrectionIn, sync_readings,
