@@ -221,3 +221,32 @@ def test_later_offline_capture_after_bill_issue_is_preserved_for_review(reading_
     assert conflict.linked_reading_id == reading.id
     assert conflict.resolution_note and "bill" in conflict.resolution_note.lower()
     assert db.query(ReadingSubmission).filter_by(client_submission_id=original.client_submission_id).one().status == "SYNCED"
+
+
+def test_sync_rejects_consumer_from_another_association_without_persisting_data(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    foreign_barangay = Barangay(
+        name="Foreign Barangay", municipality="Other City", province="Other Province"
+    )
+    db.add(foreign_barangay)
+    db.flush()
+    foreign_association = Association(
+        barangay_id=foreign_barangay.id, name="Foreign Association"
+    )
+    db.add(foreign_association)
+    db.flush()
+    foreign_consumer = Consumer(
+        association_id=foreign_association.id, account_number="FOREIGN-001",
+        first_name="Private", last_name="Consumer", address="Private address"
+    )
+    db.add(foreign_consumer)
+    db.commit()
+
+    entry = _submission(foreign_consumer, period, device, now, "150")
+    result = sync_readings(SyncBatchIn(submissions=[entry]), reader, db)
+
+    assert result["results"][0]["status"] == "REJECTED"
+    assert "not found in your association" in result["results"][0]["reason"]
+    assert db.query(MeterReading).count() == 0
+    assert db.query(ReadingSubmission).count() == 0
+    assert db.query(AuditLog).count() == 0
