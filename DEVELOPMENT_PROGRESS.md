@@ -101,3 +101,11 @@ Live-project and field validation require the project owner's Supabase configura
 - The test asserts the bill-linked reading remains unchanged, the competing submission is retained as DUPLICATE_REVIEW, and the original accepted submission remains in history.
 - Test commit: 373f9a53150df7dd3e8f628026610148f6006248. Backend workflow verification is pending; do not treat this scenario as verified until backend CI passes.
 - Next: add PostgreSQL-backed race coverage for bill issuance versus offline sync and run cross-association RLS tests against a provisioned Supabase test project. SQLite integration tests and SQL source-contract checks do not prove PostgreSQL concurrency or live RLS behavior.
+
+## 2026-12-16 — revoked reader-device sync regression coverage
+
+- Backend workflow #297 failed because the cross-association test referenced AuditLog without importing it. The follow-up commit 0e03804313e002874d27d3206846638d499ac1b9 added the missing import.
+- Verified backend workflow #298 (run 49432404918) passed all steps: pytest, Compose configuration validation, and backend image build.
+- Added an integration regression test proving a revoked reader device cannot synchronize a reading and does not create a MeterReading, ReadingSubmission, or AuditLog row.
+- Test commit: f225da0abc6203e75ff08ec20c300ff8765686ea. CI verification is pending for this new test.
+- Next: verify the revoked-device test, then cover pending/unapproved devices and reader assignment revocation. PostgreSQL concurrency and live Supabase RLS tests remain separate requirements; no live database was changed.
