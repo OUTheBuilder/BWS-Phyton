@@ -250,3 +250,17 @@ def test_sync_rejects_consumer_from_another_association_without_persisting_data(
     assert db.query(MeterReading).count() == 0
     assert db.query(ReadingSubmission).count() == 0
     assert db.query(AuditLog).count() == 0
+
+def test_revoked_reader_device_cannot_sync_and_creates_no_reading(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    device.status = "revoked"
+    db.commit()
+
+    entry = _submission(consumer, period, device, now, "150")
+    result = sync_readings(SyncBatchIn(submissions=[entry]), reader, db)
+
+    assert result["results"][0]["status"] == "REJECTED"
+    assert "Device is not authorized" in result["results"][0]["reason"]
+    assert db.query(MeterReading).count() == 0
+    assert db.query(ReadingSubmission).count() == 0
+    assert db.query(AuditLog).count() == 0
