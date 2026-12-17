@@ -109,3 +109,11 @@ Live-project and field validation require the project owner's Supabase configura
 - Added an integration regression test proving a revoked reader device cannot synchronize a reading and does not create a MeterReading, ReadingSubmission, or AuditLog row.
 - Test commit: f225da0abc6203e75ff08ec20c300ff8765686ea. CI verification is pending for this new test.
 - Next: verify the revoked-device test, then cover pending/unapproved devices and reader assignment revocation. PostgreSQL concurrency and live Supabase RLS tests remain separate requirements; no live database was changed.
+
+
+## 2026-12-17 — pending reader-device rejection regression test
+
+- Inspected latest main commit and related Actions runs before editing. Backend workflow #299 (run 49688410092) passed for revoked-device regression commit f225da0abc6203e75ff08ec20c300ff8765686ea.
+- Added a companion integration test for a device whose enrollment status is still pending. It verifies sync returns REJECTED and creates no meter reading, reading submission, or audit row.
+- Test commit: 3b52dc756d1e385b33acdae6fb21892e665a2b04. Verification is pending; do not count this new test as passing until its backend Actions run succeeds.
+- Next: verify this test, then add reader-assignment revocation/withdrawal coverage and PostgreSQL concurrency tests for sync racing with bill issuance. Live Supabase RLS, physical-device workflows, backup/restore, and stable release signing remain unfinished and require owner-provisioned test credentials/devices or signing secrets.
