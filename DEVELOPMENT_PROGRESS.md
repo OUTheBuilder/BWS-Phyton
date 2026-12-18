@@ -117,3 +117,11 @@ Live-project and field validation require the project owner's Supabase configura
 - Added a companion integration test for a device whose enrollment status is still pending. It verifies sync returns REJECTED and creates no meter reading, reading submission, or audit row.
 - Test commit: 3b52dc756d1e385b33acdae6fb21892e665a2b04. Verification is pending; do not count this new test as passing until its backend Actions run succeeds.
 - Next: verify this test, then add reader-assignment revocation/withdrawal coverage and PostgreSQL concurrency tests for sync racing with bill issuance. Live Supabase RLS, physical-device workflows, backup/restore, and stable release signing remain unfinished and require owner-provisioned test credentials/devices or signing secrets.
+
+## 2026-12-18 — reader-assignment removal sync regression coverage
+
+- Verified backend workflow #300 (run 49940342040) passed for pending reader-device rejection commit 3b52dc756d1e385b33acdae6fb21892e665a2b04.
+- Confirmed ReaderConsumerAssignment has no active/status field; assignment revocation in the current model is represented by removing the association row. Added a regression test that removes the reader-consumer assignment and then attempts offline sync.
+- The test asserts the submission is rejected and creates no MeterReading, ReadingSubmission, or AuditLog record.
+- Test commit: 0da6fe8b82801b08a7fffebeae201b32af4f2192. Its CI run is not yet verified.
+- Next: verify the new test, then assess PostgreSQL race handling for offline sync versus bill issuance. Live Supabase RLS/concurrency, physical Android validation, Bluetooth printing, complete payment/disconnection workflows, backup/restore, and stable release signing remain outstanding.
