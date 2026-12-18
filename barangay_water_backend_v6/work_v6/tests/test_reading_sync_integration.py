@@ -279,3 +279,21 @@ def test_pending_reader_device_cannot_sync_and_creates_no_reading(reading_env):
     assert db.query(MeterReading).count() == 0
     assert db.query(ReadingSubmission).count() == 0
     assert db.query(AuditLog).count() == 0
+
+def test_removed_reader_consumer_assignment_cannot_sync(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    db.query(ReaderConsumerAssignment).filter_by(
+        association_id=consumer.association_id,
+        reader_user_id=reader.id,
+        consumer_id=consumer.id,
+    ).delete(synchronize_session=False)
+    db.commit()
+
+    entry = _submission(consumer, period, device, now, "150")
+    result = sync_readings(SyncBatchIn(submissions=[entry]), reader, db)
+
+    assert result["results"][0]["status"] == "REJECTED"
+    assert "not assigned" in result["results"][0]["reason"].lower()
+    assert db.query(MeterReading).count() == 0
+    assert db.query(ReadingSubmission).count() == 0
+    assert db.query(AuditLog).count() == 0
