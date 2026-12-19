@@ -39,7 +39,7 @@ The following are release gaps, not claims that the existing screens are absent:
 ### Not yet implemented or not found in the current Android source
 - Consumer self-application followed by an Association Admin approval queue. The current consumer workflow is admin-provisioned.
 - Password recovery by in-app OTP and an admin-assisted reset flow. Initial password change is implemented; account recovery is a separate feature.
-- Consumer PDF statements and the requested bulk long-bond statement layout (9 or 12 accounts per sheet). No PDF statement generator was found in the current app source.
+- The individual consumer PDF statement renderer and Android save-to-device flow have now been added to source. They still need a successful Android build and phone validation. The requested bulk long-bond statement layout (9 or 12 accounts per sheet) is still not implemented.
 - A complete official receipt-numbering/series workflow. The current receipt output is not yet the final audited official-receipt series.
 - Device push delivery. The app has an in-app notification inbox and the database has twice-daily announcement reminders, but Firebase/FCM or another push provider is not integrated.
 - Automatic recurring reading-task generation from saved schedules. Schedule configuration and reader routes exist; recurring task creation still needs a scheduler/workflow.
