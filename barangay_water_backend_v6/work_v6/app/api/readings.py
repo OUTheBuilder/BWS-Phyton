@@ -318,9 +318,25 @@ def sync_readings(data: SyncBatchIn,
         existing_submission = db.query(ReadingSubmission).filter(
             ReadingSubmission.client_submission_id == entry.client_submission_id).first()
         if existing_submission:
-            if existing_submission.association_id != association_id or existing_submission.meter_reader_user_id != actor.id:
+            # An idempotency key is bound to its original association, reader,
+            # consumer, billing period, and enrolled device. Reusing it for a
+            # different reading must never be reported as an already-synced retry.
+            same_device = db.query(ReadingDevice.id).filter(
+                ReadingDevice.id == existing_submission.device_id,
+                ReadingDevice.association_id == association_id,
+                ReadingDevice.user_id == actor.id,
+                ReadingDevice.device_key == entry.device_key,
+            ).first() is not None
+            same_request_scope = (
+                existing_submission.association_id == association_id
+                and existing_submission.meter_reader_user_id == actor.id
+                and existing_submission.consumer_id == entry.consumer_id
+                and existing_submission.billing_period_id == entry.billing_period_id
+                and same_device
+            )
+            if not same_request_scope:
                 results.append({"client_submission_id": str(entry.client_submission_id), "status": "REJECTED",
-                                "reason": "Submission ID is already associated with another account."})
+                                "reason": "Submission ID is already associated with a different reading, period, device, or account."})
             else:
                 results.append({"client_submission_id": str(entry.client_submission_id),
                                 "status": "ALREADY_SYNCED" if existing_submission.status == "SYNCED" else existing_submission.status,
