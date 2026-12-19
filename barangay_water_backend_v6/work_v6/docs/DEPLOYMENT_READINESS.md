@@ -1,25 +1,49 @@
-# Backend deployment readiness
+# BWS deployment readiness and remaining work
 
-## Current state
+**Status: development/testing only. Do not use the current build for real consumer records, official readings, or payments.**
 
-The backend in `barangay_water_backend_v6/work_v6` is a development scaffold, not a production service. The Android client does not yet have a deployed API URL or a complete live authentication/synchronization integration. Do not use this build for real consumer records, payments, or official meter readings.
+This document reflects a read-only inspection of the linked Supabase project on 2026-12-19 and the repository state at that time. It does not apply migrations, deploy functions, change Auth settings, or modify production data.
 
-## Before deployment
+## Current live Supabase snapshot
 
-1. Choose a hosting provider that supports a Python 3.12 ASGI service and managed PostgreSQL.
-2. Create a private production database and a separate staging database.
-3. Configure the service to run database migrations as a reviewed release step, then start the ASGI app using the project's documented command.
-4. Set a strong random `SECRET_KEY` and the production `DATABASE_URL` as provider-managed secrets. Never commit real secrets or consumer data to GitHub.
-5. Enable HTTPS, restrict database network access, configure backups and restore testing, and set up application/database monitoring.
-6. Run the backend tests and verify tenant/association isolation, authentication, authorization, and migration behavior against PostgreSQL before entering real data.
-7. Complete a security review, seed an authorized initial administrator securely, and document recovery and account-revocation procedures.
-8. Only after staging validation, configure the Android app with the HTTPS API base URL and complete live login, role routing, device enrollment, consumer assignment, and reading sync integration tests.
+- Project status: `ACTIVE_HEALTHY`.
+- The live migration ledger currently reaches Phase 52 (`phase52_latest_valid_reading_wins`). The repository's newer Phase 53, Phase 54, and Phase 55 migrations are **not yet applied** to the live database.
+- All 35 listed public tables have Row Level Security enabled.
+- Three private Storage buckets exist: `consumer-selfies`, `meter-reading-photos`, and `payment-proofs`.
+- One scheduled job exists: `bws-announcement-reminders-twice-daily` (00:00 and 12:00 UTC).
+- Only `provision-association` is currently deployed as an Edge Function. The repository also contains `provision-consumer`, `provision-staff`, `sync-meter-readings`, and `apply-overdue-penalties`; these still need deployment and live verification.
+- Supabase security checks report leaked-password protection disabled and 27 `SECURITY DEFINER` functions executable by the authenticated role. The latter is a review finding, not proof that all 27 are unsafe: many are intended authenticated RPCs with caller/tenant checks. Review each function and its grants; do not blanket-revoke access needed by the app or RLS.
+- The linked project contains initial organization/configuration rows, but no consumer records were present in the inspected consumer table. Live role-based and tenant-isolation tests have not been completed.
 
-## Deployment inputs still needed
+## Verified repository work
 
-- Hosting provider and account access controlled by the project owner.
-- Production domain or provider-issued HTTPS service URL.
-- Managed PostgreSQL connection string and secret configuration.
-- An authorized initial administrator provisioning procedure.
+- Backend v0.6 CI workflow #313 passed before the latest review corrections.
+- Phase 53 adds full-payload binding to Supabase offline-sync idempotency.
+- Phase 54 protects a bill-linked reading from later sync replacement while preserving Phase 52's latest-valid-capture-wins rule before bill issuance.
+- Phase 55 serializes offline sync with manual and automatic bill generation by locking the referenced billing-period rows in deterministic order.
+- The Phase 54/55 SQL migrations and contract tests are committed in the repository. Contract tests are not a substitute for executing these migrations and concurrency scenarios on PostgreSQL.
 
-A URL alone does not make the current Android client production-ready. The live API flows and security checks must be completed and tested first.
+## Remaining work, in priority order
+
+1. Finish CI verification for the latest Phase 54/55 fixes.
+2. Add PostgreSQL-backed execution and concurrency tests for sync racing manual/automatic bill generation, same-UUID changed-payload retries, and post-bill conflict retention.
+3. Review all migration changes in order, then apply the approved Phase 53–55 migrations to the linked Supabase project only after the test and backup plan is approved.
+4. Deploy and verify the four remaining Edge Functions: consumer provisioning, staff provisioning, meter-reading sync, and overdue-penalty processing.
+5. Verify Supabase Auth configuration, including enabling leaked-password protection, session expiry/revocation, and account recovery.
+6. Audit authenticated `SECURITY DEFINER` RPCs individually. Confirm every exposed business operation checks caller identity, association scope, and required permission; keep internal trigger/helper functions non-executable by client roles where appropriate.
+7. Test RLS and Storage access using separate consumer, reader, treasurer, and Association Admin accounts across at least two associations. Verify cross-association reads and writes are denied.
+8. Test the complete workflows against live Supabase: registration/provisioning, device enrollment, assignments, offline sync, corrections, billing, partial payments, GCash/Maya review, receipts, penalties, disconnection approval/execution, and announcements.
+9. Finish Android integration review. The Android README records code for the major workspaces, but some legacy screens still use the older FastAPI path; identify, port, or explicitly retire those paths.
+10. Complete physical-device tests: offline queue recovery, photo upload retries, Bluetooth printing, session expiry, account recovery, and the consumer statement/receipt flows.
+11. Verify audit-log immutability, backup/restore, monitoring, and independent security review.
+12. Configure stable Android release-signing secrets privately, then produce and test the signed update APK. Debug APK success is not release readiness.
+13. Conduct controlled field testing before enabling real users, readings, or payments.
+
+## Owner actions that will be needed
+
+- Enable leaked-password protection in Supabase Auth settings before real account provisioning.
+- Approve the reviewed Phase 53–55 migration deployment after PostgreSQL validation and backup confirmation.
+- Provide separate test accounts for consumer, meter reader, treasurer, and Association Admin roles, ideally across two associations.
+- Configure stable signing secrets in GitHub Actions when the release build is ready.
+
+No service-role key, database password, or signing secret should be committed to the repository or sent in chat. The Android app may contain only the Supabase project URL and publishable/anon key; privileged operations must remain server-side.
