@@ -73,9 +73,13 @@ object BulkStatementPdf {
                     val charges = bill.items.fold(BigDecimal.ZERO) { total, item -> total + amount(item.amount) }
                     val penalties = bill.penalties.fold(BigDecimal.ZERO) { total, item -> total + amount(item.amount) }
                     val paid = bill.allocations.fold(BigDecimal.ZERO) { total, item -> total + amount(item.amount_applied) }
-                    val total = amount(bill.total_amount)
+                    val baseAmount = amount(bill.total_amount)
+                    val total = baseAmount + penalties
                     val balance = (total - paid).max(BigDecimal.ZERO)
-                    line("Water/service charges: ${money(charges)}")
+                    line("Water/service charges: ${money(baseAmount)}")
+                    if (charges.compareTo(BigDecimal.ZERO) > 0 && charges.compareTo(baseAmount) != 0) {
+                        line("Itemized charges: ${money(charges)}")
+                    }
                     line("Penalties: ${money(penalties)}")
                     line("TOTAL DUE: ${money(total)}", bold, 12f)
                     line("Payments credited: ${money(paid)}")
