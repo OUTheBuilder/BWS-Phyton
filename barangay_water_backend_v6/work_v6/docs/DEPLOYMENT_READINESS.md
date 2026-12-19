@@ -1,49 +1,60 @@
 # BWS deployment readiness and remaining work
 
-**Status: development/testing only. Do not use the current build for real consumer records, official readings, or payments.**
+**Status: backend deployment advanced; application remains in controlled testing. Do not use for real consumer records or payments until the remaining account, role, and physical-device tests are complete.**
 
-This document reflects a read-only inspection of the linked Supabase project on 2026-12-19 and the repository state at that time. It does not apply migrations, deploy functions, change Auth settings, or modify production data.
+Last live verification: 2026-12-19. Project: `BWS Python Build` (`caidigwhqtiiedqixgcb`).
 
-## Current live Supabase snapshot
+## Live Supabase status
 
-- Project status: `ACTIVE_HEALTHY`.
-- The live migration ledger currently reaches Phase 52 (`phase52_latest_valid_reading_wins`). The repository's newer Phase 53, Phase 54, and Phase 55 migrations are **not yet applied** to the live database.
-- All 35 listed public tables have Row Level Security enabled.
-- Three private Storage buckets exist: `consumer-selfies`, `meter-reading-photos`, and `payment-proofs`.
-- One scheduled job exists: `bws-announcement-reminders-twice-daily` (00:00 and 12:00 UTC).
-- Only `provision-association` is currently deployed as an Edge Function. The repository also contains `provision-consumer`, `provision-staff`, `sync-meter-readings`, and `apply-overdue-penalties`; these still need deployment and live verification.
-- Supabase security checks report leaked-password protection disabled and 27 `SECURITY DEFINER` functions executable by the authenticated role. The latter is a review finding, not proof that all 27 are unsafe: many are intended authenticated RPCs with caller/tenant checks. Review each function and its grants; do not blanket-revoke access needed by the app or RLS.
-- The linked project contains initial organization/configuration rows, but no consumer records were present in the inspected consumer table. Live role-based and tenant-isolation tests have not been completed.
+- Project status: `ACTIVE_HEALTHY`, PostgreSQL 17.
+- Applied the missing feature migrations needed by the current Android workspaces: Phase 12 (reading schedules/routes), Phases 15–19 (reader, payment, and consumer portal views/settings), Phase 21–22 (staff administration and overdue-bill read model), Phases 24–30 (billing configuration, device/disconnection/correction/comment queues, and official receipt series), Phases 31–33 (role delegation/audit and staff deactivation guards), and the effective-permissions RPC.
+- Applied Phases 53–58: full-payload offline-sync idempotency, issued-bill reading lock, shared billing-period serialization, trusted overdue-penalty scheduler, daily penalty cron, and anonymous RPC execution revocation.
+- Verified the required views and RPCs now exist, including consumer bill/reading/payment portal views, outstanding readings/bills, pending electronic payments, overdue bills, staff directory, reading-device directory, disconnection queue, correction queue, comment-deletion queue, official payment receipts, and effective-permission lookup.
+- Verified the Phase 53/54/55 sync-function guards are present in the live database.
+- Verified all four previously missing Edge Functions are active: `provision-consumer`, `provision-staff`, `sync-meter-readings`, and `apply-overdue-penalties`. `provision-association` remains active.
+- Verified the daily overdue-penalty job `bws-overdue-penalties-daily` is active at 00:00 Philippines time (16:00 UTC). The existing announcement reminder job remains active at 00:00 and 12:00 UTC.
+- Created an exact rollback snapshot of the pre-Phase53 offline sync function in the repository under `supabase/rollback/`.
+- All 35 public tables inspected earlier had RLS enabled; three private Storage buckets exist: `consumer-selfies`, `meter-reading-photos`, and `payment-proofs`.
 
-## Verified repository work
+## Security findings and actions
 
-- Backend v0.6 CI workflow #313 passed before the latest review corrections.
-- Phase 53 adds full-payload binding to Supabase offline-sync idempotency.
-- Phase 54 protects a bill-linked reading from later sync replacement while preserving Phase 52's latest-valid-capture-wins rule before bill issuance.
-- Phase 55 serializes offline sync with manual and automatic bill generation by locking the referenced billing-period rows in deterministic order.
-- The Phase 54/55 SQL migrations and contract tests are committed in the repository. Contract tests are not a substitute for executing these migrations and concurrency scenarios on PostgreSQL.
+- Phase 58 explicitly removed anonymous execution from the newly restored privileged RPCs. Live checks confirm the affected RPCs are executable by authenticated users where intended, but not by `anon`; the payment-receipt trigger function is not client-executable.
+- The staff directory view was changed to `security_invoker=true` so it also obeys the querying user's base-table RLS policies.
+- Supabase's remaining security warnings include 39 authenticated-executable SECURITY DEFINER RPCs. These are application RPCs and helper functions; they still need a function-by-function authorization review and role-based tests. Their presence alone does not prove a vulnerability.
+- Leaked-password protection remains disabled in Supabase Auth. This must be enabled in the Supabase Dashboard before real users are onboarded.
+- No service-role key or database password is stored in the Android app or committed to the repository.
 
-## Remaining work, in priority order
+## Android work and remaining gaps
 
-1. Finish CI verification for the latest Phase 54/55 fixes.
-2. Add PostgreSQL-backed execution and concurrency tests for sync racing manual/automatic bill generation, same-UUID changed-payload retries, and post-bill conflict retention.
-3. Review all migration changes in order, then apply the approved Phase 53–55 migrations to the linked Supabase project only after the test and backup plan is approved.
-4. Deploy and verify the four remaining Edge Functions: consumer provisioning, staff provisioning, meter-reading sync, and overdue-penalty processing.
-5. Verify Supabase Auth configuration, including enabling leaked-password protection, session expiry/revocation, and account recovery.
-6. Audit authenticated `SECURITY DEFINER` RPCs individually. Confirm every exposed business operation checks caller identity, association scope, and required permission; keep internal trigger/helper functions non-executable by client roles where appropriate.
-7. Test RLS and Storage access using separate consumer, reader, treasurer, and Association Admin accounts across at least two associations. Verify cross-association reads and writes are denied.
-8. Test the complete workflows against live Supabase: registration/provisioning, device enrollment, assignments, offline sync, corrections, billing, partial payments, GCash/Maya review, receipts, penalties, disconnection approval/execution, and announcements.
-9. Finish Android integration review. The Android README records code for the major workspaces, but some legacy screens still use the older FastAPI path; identify, port, or explicitly retire those paths.
-10. Complete physical-device tests: offline queue recovery, photo upload retries, Bluetooth printing, session expiry, account recovery, and the consumer statement/receipt flows.
-11. Verify audit-log immutability, backup/restore, monitoring, and independent security review.
-12. Configure stable Android release-signing secrets privately, then produce and test the signed update APK. Debug APK success is not release readiness.
-13. Conduct controlled field testing before enabling real users, readings, or payments.
+- Individual consumer PDF statement generation and save-to-device are in the app source.
+- Bulk long-bond statement PDF generation now supports 9 or 12 statements per 8.5 x 13 inch sheet. The app queries the selected association and billing period. Latest debug build #316 passed; the later penalty-inclusive total adjustment still needs its own build verification.
+- Official receipt numbering/series now exists in the live database through Phase 30. The receipt trigger creates a unique association/year sequence when an electronic payment becomes verified. Full Android receipt display/printing still needs live validation.
+- Consumer self-application and admin approval queue are not implemented.
+- In-app OTP and admin-assisted account recovery are not implemented.
+- Device push delivery is not integrated; the existing twice-daily reminder job creates in-app notifications, not FCM push alerts.
+- Automatic recurring reading-task creation from saved schedules is not implemented. Schedule configuration and reader routes exist.
+- Bluetooth ESC/POS receipt printing code exists but requires physical printer validation.
+- Some legacy Android screens still contain FastAPI paths. Confirm each is either fully superseded by the Supabase path or intentionally retained before removing the legacy backend.
+- Consumption analytics, maintenance/repair management, and infrastructure mapping remain later enhancements, not core-release blockers.
 
-## Owner actions that will be needed
+## Required release validation
 
-- Enable leaked-password protection in Supabase Auth settings before real account provisioning.
-- Approve the reviewed Phase 53–55 migration deployment after PostgreSQL validation and backup confirmation.
-- Provide separate test accounts for consumer, meter reader, treasurer, and Association Admin roles, ideally across two associations.
-- Configure stable signing secrets in GitHub Actions when the release build is ready.
+1. Enable leaked-password protection in Supabase Auth.
+2. Run authenticated tests with separate Association Admin, treasurer, meter-reader, and consumer accounts across at least two associations. Verify cross-association reads/writes are denied.
+3. Test live registration/provisioning, staff role changes, offline reading sync, photo uploads, corrections, billing, partial payments, GCash/Maya verification, official receipt creation, penalties, disconnection approval/execution, and announcements.
+4. Verify the scheduled overdue job through its first scheduled run and inspect cron/job logs.
+5. Test both PDF layouts with real association bills and print on a physical long-bond printer at 100% scale. Validate penalty and payment totals against the ledger.
+6. Test Bluetooth printer pairing, offline queue recovery, session expiry, and account recovery on actual Android phones.
+7. Complete consumer application/approval, account recovery, push delivery, and recurring reading-task features if these remain mandatory for initial barangay use.
+8. Verify backup/restore and audit-log immutability; complete an independent security review.
+9. Configure stable release signing privately in GitHub Actions, produce a signed release APK, and verify it updates an existing installation.
+10. Run controlled field testing before opening the system for real collections and official records.
 
-No service-role key, database password, or signing secret should be committed to the repository or sent in chat. The Android app may contain only the Supabase project URL and publishable/anon key; privileged operations must remain server-side.
+## Owner actions still required
+
+- Enable leaked-password protection in Supabase Auth settings.
+- Provide separate test accounts for the four main roles, preferably across two associations, or create them through the authorized association administrator workflow.
+- Provide/confirm the private Android release-signing secrets in GitHub Actions when the release build is ready. Never send signing passwords or service-role keys in chat.
+- Validate printed statements and Bluetooth receipts on the actual phones and printers to be used by the barangay.
+
+The project is not yet certified production-ready. Passing CI, applying database migrations, and deploying Edge Functions are necessary steps, but live authorization, accounting, and field tests are still required.
