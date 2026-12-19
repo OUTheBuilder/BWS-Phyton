@@ -22,13 +22,16 @@ def test_supabase_offline_sync_cannot_promote_a_reading_after_bill_issuance():
     assert latest_clause in latest_rule
     assert "A later or equal device-captured reading is already accepted" in latest_rule
 
-    # Phase 54 must patch that exact final Phase 52 function definition.
-    assert latest_clause in migration
-    assert "A later or equal device-captured reading is already accepted" in migration
-    assert "public.bills b" in migration
+    # Phase 54 must preserve that direction while adding the issued-bill guard.
+    new_clause = (
+        "where excluded.device_captured_at > public.meter_readings.device_captured_at\n"
+        "      and not exists ("
+    )
+    assert "v_new text := $new$" in migration
+    assert new_clause in migration
     assert "b.association_id = v_association" in migration
     assert "b.meter_reading_id = public.meter_readings.id" in migration
-    assert "and not exists (" in migration
+    assert "An accepted reading is locked because its bill has been issued or a later or equal capture is already accepted" in migration
     assert "Expected Phase 52 latest-reading conflict guard was not found" in migration
 
     # Confirm the schema uses the tenant-scoped bill-to-reading relationship.
