@@ -15,14 +15,20 @@ def test_offline_sync_and_both_bill_generators_lock_the_same_period_row():
         MIGRATIONS / "202612010044_phase44_automatic_bill_generation_after_final_reading.sql"
     ).read_text(encoding="utf-8")
 
-    # Sync locks all requested periods in a deterministic order before upserting.
+    # Sync locks every referenced period in deterministic order before processing.
     assert "from public.billing_periods bp" in sync_lock
+    assert "item.submission->>'association_id'" in sync_lock
+    assert "item.submission->>'billing_period_id'" in sync_lock
+    assert "as item(submission)" in sync_lock
     assert "bp.association_id = requested.association_id" in sync_lock
     assert "bp.id = requested.billing_period_id" in sync_lock
     assert "order by bp.association_id, bp.id" in sync_lock
     assert "for update of bp" in sync_lock
+    assert sync_lock.index("for update of bp") < sync_lock.index(
+        "for v_item in select value from jsonb_array_elements(p_submissions) loop"
+    )
 
-    # Manual and automatic bill generation already lock that same table/row.
+    # Manual and automatic bill generation lock the same billing-period row.
     assert "where id=p_billing_period_id and association_id=p_association_id for update" in manual_billing
     assert "where id=p_billing_period_id and association_id=p_association_id" in automatic_billing
     assert "for update;" in automatic_billing
