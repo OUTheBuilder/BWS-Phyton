@@ -32,7 +32,38 @@ data class GenerateBillsRequest(
     val p_association_id: String,val p_billing_period_id: String,val p_due_at: String
 )
 
+data class BulkStatementConsumer(
+    val account_number: String,
+    val first_name: String,
+    val middle_name: String?,
+    val last_name: String,
+    val address: String,
+    val sitio_purok: String?
+)
+data class BulkStatementAmount(val amount: String)
+data class BulkStatementAllocation(val amount_applied: String)
+data class BulkStatementBill(
+    val id: String,
+    val total_amount: String,
+    val due_at: String?,
+    val status: String,
+    val consumer: BulkStatementConsumer,
+    val items: List<BulkStatementAmount> = emptyList(),
+    val allocations: List<BulkStatementAllocation> = emptyList(),
+    val penalties: List<BulkStatementAmount> = emptyList()
+)
+
 interface SupabaseBillingManagementApi {
+    @GET("rest/v1/bills")
+    suspend fun listBulkStatementBills(
+        @Header("apikey") anonKey: String,
+        @Header("Authorization") bearerToken: String,
+        @Query("select") select: String = "id,total_amount,due_at,status,consumer:consumers!bills_association_id_consumer_id_fkey(account_number,first_name,middle_name,last_name,address,sitio_purok),items:bill_items(amount),allocations:payment_allocations(amount_applied),penalties:bill_penalties(amount)",
+        @Query("association_id") associationFilter: String,
+        @Query("billing_period_id") periodFilter: String,
+        @Query("order") order: String = "consumer.account_number.asc"
+    ): List<BulkStatementBill>
+
     @GET("rest/v1/rate_plans")
     suspend fun listRatePlans(
         @Header("apikey") anonKey: String,@Header("Authorization") bearerToken: String,
