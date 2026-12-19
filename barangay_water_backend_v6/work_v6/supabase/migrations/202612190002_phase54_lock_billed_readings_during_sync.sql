@@ -8,7 +8,7 @@ declare
     where excluded.device_captured_at > public.meter_readings.device_captured_at
 $old$;
   v_new text := $new$
-    where excluded.device_captured_at < public.meter_readings.device_captured_at
+    where excluded.device_captured_at > public.meter_readings.device_captured_at
       and not exists (
         select 1
         from public.bills b
@@ -17,7 +17,7 @@ $old$;
       )
 $new$;
   v_old_note text := 'A later or equal device-captured reading is already accepted';
-  v_new_note text := 'An accepted reading is locked because its bill has been issued or an earlier or equal capture is already accepted';
+  v_new_note text := 'An accepted reading is locked because its bill has been issued or a later or equal capture is already accepted';
 begin
   select pg_get_functiondef('public.sync_meter_reading_submissions(jsonb)'::regprocedure)
     into v_definition;
