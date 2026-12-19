@@ -5,10 +5,10 @@ do $migration$
 declare
   v_definition text;
   v_old text := $old$
-    where excluded.device_captured_at > public.meter_readings.device_captured_at
+    where excluded.device_captured_at < public.meter_readings.device_captured_at
 $old$;
   v_new text := $new$
-    where excluded.device_captured_at > public.meter_readings.device_captured_at
+    where excluded.device_captured_at < public.meter_readings.device_captured_at
       and not exists (
         select 1
         from public.bills b
@@ -16,14 +16,14 @@ $old$;
           and b.meter_reading_id = public.meter_readings.id
       )
 $new$;
-  v_old_note text := 'A later or equal device-captured reading is already accepted';
-  v_new_note text := 'An accepted reading is locked because its bill has been issued or its capture is later or equal';
+  v_old_note text := 'An earlier or equal device-captured reading is already accepted';
+  v_new_note text := 'An accepted reading is locked because its bill has been issued or an earlier or equal capture is already accepted';
 begin
   select pg_get_functiondef('public.sync_meter_reading_submissions(jsonb)'::regprocedure)
     into v_definition;
 
   if position(v_old in v_definition) = 0 then
-    raise exception 'Expected Phase 52 latest-reading conflict guard was not found; refusing to alter sync function';
+    raise exception 'Expected Phase 5 earliest-reading conflict guard was not found; refusing to alter sync function';
   end if;
   if position('b.meter_reading_id = public.meter_readings.id' in v_definition) > 0 then
     raise exception 'Phase 54 bill lock already exists; refusing duplicate rewrite';
