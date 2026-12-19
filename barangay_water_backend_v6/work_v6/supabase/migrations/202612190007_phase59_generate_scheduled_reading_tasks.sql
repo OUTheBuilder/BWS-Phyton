@@ -73,7 +73,7 @@ begin
      association_id,recipient_user_id,title,body,notification_type,
      related_entity_type,related_entity_id,created_by_user_id
    )
-   select v_schedule.association_id,m.user_id,'Scheduled meter reading',
+   select distinct v_schedule.association_id,m.user_id,'Scheduled meter reading',
      'A reading task is due: '||v_schedule.schedule_name,
      'meter_reading_request','reading_request',v_request,v_schedule.created_by_user_id
    from public.association_memberships m
