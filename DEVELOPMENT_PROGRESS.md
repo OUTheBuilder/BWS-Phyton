@@ -153,3 +153,17 @@ Live-project and field validation require the project owner's Supabase configura
 - Added Phase 54 migration `202612190002_phase54_lock_billed_readings_during_sync.sql`. It adds a bill-existence guard to the Supabase latest-capture-wins upsert, so a later offline submission cannot replace the reading referenced by an issued bill. The new submission remains preserved as a duplicate, with a more accurate resolution note.
 - Added `test_billed_reading_sync_lock_contract.py` to check tenant-scoped bill-to-reading protection and the expected migration patch point.
 - Phase 54 is committed but requires the next backend CI run and live PostgreSQL integration before it can be considered database-verified. This does not replace the required concurrency test for simultaneous sync and bill generation.
+
+
+## 2026-12-19 — Phase 54/55 consistency, live Supabase audit, and consumer PDF statement
+
+- Corrected Phase 54 so its bill-existence guard preserves the approved Phase 52 latest-valid-capture-wins comparison (`>`) instead of reversing it. Strengthened the contract test to assert the exact replacement clause.
+- Added Phase 55 to lock every referenced `billing_periods` row in deterministic association/period order before offline submissions are processed. Manual and automatic bill generation already lock the same period row.
+- Corrected the Phase 55 JSONB set-returning-function alias and tightened its contract test to check the replacement function body rather than the migration template's old function text.
+- Backend workflow #318 passed after the serialization contract test correction. Backend workflows #319 and #320 passed for deployment-readiness and Supabase integration documentation updates. Backend workflow #321 passed for the consumer PDF statement contract test.
+- Read-only inspection of the linked Supabase project confirmed the live migration ledger currently reaches Phase 52; repository Phases 53–55 remain unapplied. All 35 listed public tables have RLS enabled; three private Storage buckets and the twice-daily announcement reminder cron job exist. Only `provision-association` is deployed; consumer/staff provisioning, reading sync, and overdue-penalty Edge Functions remain undeployed.
+- Read-only inspection confirmed the exact Phase 52 sync-function text required by the Phase 54 and Phase 55 migrations is present in the live database. No live database changes were made.
+- Security review snapshot: leaked-password protection is disabled in Supabase Auth, and the linter flags 27 authenticated-executable SECURITY DEFINER functions. These require function-by-function review; do not blanket-revoke RPC access that the app or RLS policies intentionally need.
+- Added an individual consumer bill PDF renderer and a save-to-device action in the Android consumer portal. The latest Android debug build workflow for this change is still pending; do not treat the PDF feature as build-verified until it completes.
+- Remaining Android feature gaps include consumer self-application/approval, in-app OTP and admin-assisted password recovery, bulk 9/12-account long-bond statements, official receipt numbering, device push delivery, and automatic recurring reading-task generation. Bluetooth receipt printing code exists but needs physical-device validation.
+- The app remains development-only. Live migrations, Edge Function deployment, role/isolation testing, full phone testing, backup/restore, security review, stable release signing, and field validation remain release gates.
