@@ -32,6 +32,29 @@ These are **code-presence findings**, not confirmation that every path works aga
 4. **Test on physical Android devices:** Bluetooth printer compatibility, offline behavior, session expiry/recovery, and user-facing flows.
 5. **Resolve remaining integration gaps:** some legacy screens still use the older FastAPI path; identify and either port or explicitly retire those paths. Complete security review, backup/restore validation, and release packaging.
 
+## Feature-level items still outstanding
+
+The following are release gaps, not claims that the existing screens are absent:
+
+### Not yet implemented or not found in the current Android source
+- Consumer self-application followed by an Association Admin approval queue. The current consumer workflow is admin-provisioned.
+- Password recovery by in-app OTP and an admin-assisted reset flow. Initial password change is implemented; account recovery is a separate feature.
+- Consumer PDF statements and the requested bulk long-bond statement layout (9 or 12 accounts per sheet). No PDF statement generator was found in the current app source.
+- A complete official receipt-numbering/series workflow. The current receipt output is not yet the final audited official-receipt series.
+- Device push delivery. The app has an in-app notification inbox and the database has twice-daily announcement reminders, but Firebase/FCM or another push provider is not integrated.
+- Automatic recurring reading-task generation from saved schedules. Schedule configuration and reader routes exist; recurring task creation still needs a scheduler/workflow.
+- The optional future additions of consumption analytics, maintenance/repair management, and water-infrastructure mapping. These remain later enhancements and must not delay the core water-system release.
+
+### Implemented in source but not yet live- or field-verified
+- Bluetooth ESC/POS receipt printing exists in `BluetoothReceiptPrinter.kt`; actual printer pairing, cash receipt output, and field reliability still need physical-device testing. This does not implement the missing PDF/bulk statement printing.
+- Supabase-backed authentication, consumer/staff provisioning calls, billing, payments, correction review, disconnection, announcements, and offline sync have code paths in the app. They still depend on the missing Edge Function deployments and the latest unapplied migrations noted in the backend deployment-readiness document.
+- Multi-association isolation, role permissions, and consumer privacy must be tested using separate live accounts across at least two associations.
+- Final app-wide visual review, scrolling/navigation checks, and end-to-end phone testing remain release gates.
+
+### Release packaging
+- The latest recorded Android debug workflow #308 succeeded: https://github.com/OUTheBuilder/BWS-Phyton/actions/runs/48334701985
+- That is a debug build, not a signed release APK. Stable release-signing secrets still need to be configured privately in GitHub Actions, followed by signed APK installation/update testing.
+
 ## Build and deployment distinction
 
 GitHub Actions workflow `.github/workflows/android-build.yml` builds a debug APK. A successful build is not a live deployment, migration validation, security audit, or production-readiness certification. Do not use this development build for real consumer data or money until the release gates above are completed and verified.
