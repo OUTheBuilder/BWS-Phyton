@@ -22,8 +22,8 @@ def test_supabase_offline_sync_cannot_promote_a_reading_after_bill_issuance():
     assert "and not exists (" in migration
 
     # Confirm the underlying schema uses this bill-to-reading relationship and
-    # that the migration patches the latest-capture-wins conflict clause.
+    # that the migration patches the earliest-capture-wins conflict clause.
     assert "meter_reading_id uuid not null" in billing
-    assert "where excluded.device_captured_at > public.meter_readings.device_captured_at" in sync
+    assert "where excluded.device_captured_at < public.meter_readings.device_captured_at" in sync
     assert "v_definition := replace(v_definition, v_old, v_new)" in migration
     assert "bill has been issued" in migration
