@@ -139,3 +139,9 @@ Live-project and field validation require the project owner's Supabase configura
 - Added Phase 53 migration `202612190001_phase53_idempotency_payload_binding.sql`. It hardens the Supabase sync RPC so reuse of a client submission UUID is accepted as an idempotent retry only when the original capture timestamp, previous/current/initial readings, local edit history, photo path, and comment match the stored submission. Existing association, consumer, billing-period, reader, and device scope checks remain in place.
 - Migration commit: `74002776fc02a8794f2f3447edbff7381b1b3ac2`. Migration execution against PostgreSQL and its CI result are pending; do not treat the database behavior as verified yet.
 - Next: add migration contract tests and PostgreSQL integration coverage for same-UUID changed-payload rejection, then concurrency tests for offline sync racing bill issuance. Live Supabase RLS/concurrency still requires an owner-provisioned test project and credentials.
+
+## 2026-12-19 — Supabase offline sync idempotency contract test
+
+- Backend workflow #304 passed for Phase 53 commit `74002776fc02a8794f2f3447edbff7381b1b3ac2`; dependency installation, backend tests, Compose validation, and backend image build all completed successfully.
+- Added `test_offline_sync_idempotency_migration_contract.py` to assert that the Phase 53 migration fails closed if its expected RPC guard is absent and compares the complete immutable reading payload before accepting a duplicate retry.
+- This is a source-contract test, not proof that the SQL migration has been applied or executed against a live PostgreSQL/Supabase database. Database-level execution and concurrency tests remain required.
