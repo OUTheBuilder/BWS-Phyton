@@ -125,3 +125,11 @@ Live-project and field validation require the project owner's Supabase configura
 - The test asserts the submission is rejected and creates no MeterReading, ReadingSubmission, or AuditLog record.
 - Test commit: 0da6fe8b82801b08a7fffebeae201b32af4f2192. Its CI run is not yet verified.
 - Next: verify the new test, then assess PostgreSQL race handling for offline sync versus bill issuance. Live Supabase RLS/concurrency, physical Android validation, Bluetooth printing, complete payment/disconnection workflows, backup/restore, and stable release signing remain outstanding.
+## 2026-12-19 — offline submission idempotency scope hardening
+
+- Verified backend workflow #301 (run 50190699906) passed for the reader-assignment-removal regression test commit `0da6fe8b82801b08a7fffebeae201b32af4f2192`.
+- Found an idempotency-key scope gap in the legacy FastAPI sync endpoint: a repeated client submission UUID from the same association and reader could be reported as `ALREADY_SYNCED` even if the retry changed its consumer, billing period, or enrolled device.
+- Updated the retry lookup to bind the client UUID to its original association, reader, consumer, billing period, and device key. Reusing the UUID outside that original scope is now rejected; exact-scope retries retain the existing idempotent response, including when a device has since been revoked.
+- Code commit: `6900d60dd76ba32fedac013beff726ec73df554b`.
+- Regression tests: `2b6599debe8cdc8b95e89595d531e85bf230389d` adds tests for UUID reuse with a different consumer and a different device. The Actions lookup has not yet returned a run for this commit; these tests and the change remain unverified until CI completes.
+- Next: verify backend CI, then align the Supabase RPC's idempotency contract to reject same-scope UUID reuse with changed payload values and add PostgreSQL concurrency tests for bill issuance versus offline sync. Live Supabase RLS/concurrency, physical Android validation, Bluetooth printing, end-to-end billing/payment/disconnection workflows, backup/restore, and stable release signing remain outstanding.
