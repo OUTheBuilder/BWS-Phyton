@@ -26,7 +26,7 @@ These are **code-presence findings**, not confirmation that every path works aga
 
 ## Remaining release gates
 
-1. **Deploy and verify Supabase:** review and apply migrations in order; deploy required Edge Functions; configure Auth, Storage, scheduled jobs, roles, permissions, and the first Association Admin. The repository's deployment notes say the migrations/functions have not been applied/deployed to the live project.
+1. **Deploy and verify Supabase:** review and apply migrations in order; deploy required Edge Functions; configure Auth, Storage, scheduled jobs, roles, permissions, and the first Association Admin. Phases 12, 15–19, 21–22, 24–30, 31–33, 53–58 and the effective-permissions RPC have now been applied. All five required Edge Functions are active. Live role-based and tenant-isolation testing remains pending.
 2. **Run live role-based tests:** consumer, treasurer, Association Admin, and meter reader; include association-isolation and unauthorized-action tests.
 3. **Validate critical workflows end to end:** offline reading sync and duplicate handling, correction approvals, bill generation, partial payments and allocation, payment verification and receipt attribution, private image access, disconnection approval/execution, and announcement acknowledgements.
 4. **Test on physical Android devices:** Bluetooth printer compatibility, offline behavior, session expiry/recovery, and user-facing flows.
@@ -39,8 +39,9 @@ The following are release gaps, not claims that the existing screens are absent:
 ### Not yet implemented or not found in the current Android source
 - Consumer self-application followed by an Association Admin approval queue. The current consumer workflow is admin-provisioned.
 - Password recovery by in-app OTP and an admin-assisted reset flow. Initial password change is implemented; account recovery is a separate feature.
-- The individual consumer PDF statement renderer and Android save-to-device flow have now been added to source. They still need a successful Android build and phone validation. The requested bulk long-bond statement layout (9 or 12 accounts per sheet) is still not implemented.
-- A complete official receipt-numbering/series workflow. The current receipt output is not yet the final audited official-receipt series.
+- Individual consumer PDF statement rendering and save-to-device are implemented in source.
+- Bulk long-bond statement export now supports 9 or 12 accounts per 8.5 × 13 inch sheet. It queries bills scoped to the selected association and billing period. Android debug build #316 passed before the later penalty-total adjustment; rebuild and verify the adjusted totals before field use.
+- Backend official receipt numbering/series is now installed in Supabase (Phase 30), with a unique association/year sequence on verified payments. End-to-end receipt retrieval, display, printing, and audit verification still need live testing.
 - Device push delivery. The app has an in-app notification inbox and the database has twice-daily announcement reminders, but Firebase/FCM or another push provider is not integrated.
 - Automatic recurring reading-task generation from saved schedules. Schedule configuration and reader routes exist; recurring task creation still needs a scheduler/workflow.
 - The optional future additions of consumption analytics, maintenance/repair management, and water-infrastructure mapping. These remain later enhancements and must not delay the core water-system release.
