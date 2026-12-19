@@ -85,15 +85,18 @@ Deno.serve(async (req: Request) => {
   }
 
   const temporaryPassword = makeTemporaryPassword();
-  const { error: passwordError } = await admin.auth.admin.updateUserById(targetUserId, {
-    password: temporaryPassword,
-  });
-  if (passwordError) return json({ error: "Could not update account password" }, 500);
-
   const { error: profileError } = await admin.from("user_profiles")
     .update({ must_change_password: true })
     .eq("id", targetUserId);
-  if (profileError) return json({ error: "Password changed, but the first-login change flag could not be saved. Contact support." }, 500);
+  if (profileError) return json({ error: "Could not prepare the account for a forced password change" }, 500);
+
+  const { error: passwordError } = await admin.auth.admin.updateUserById(targetUserId, {
+    password: temporaryPassword,
+  });
+  if (passwordError) {
+    await admin.from("user_profiles").update({ must_change_password: false }).eq("id", targetUserId);
+    return json({ error: "Could not update account password; the original password remains active" }, 500);
+  }
 
   const { error: revokeError } = await admin.rpc("revoke_user_sessions", { p_user_id: targetUserId });
   await admin.from("audit_logs").insert({
