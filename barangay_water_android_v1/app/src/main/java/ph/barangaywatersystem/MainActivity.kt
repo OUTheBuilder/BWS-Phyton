@@ -737,7 +737,8 @@ private fun MeterReaderLocalScreen(
             if (profile!!.account_type != "consumer") {
                 SupabaseBillingAdminPanel(
                     associationId = sessions.associationId()!!,
-                    accessToken = sessions.accessToken().orEmpty()
+                    accessToken = sessions.accessToken().orEmpty(),
+                    associationName = availableAssociations.firstOrNull { it.id == selectedAssociationId }?.name ?: "Water Association"
                 )
             }
             if (profile!!.account_type != "consumer") {
