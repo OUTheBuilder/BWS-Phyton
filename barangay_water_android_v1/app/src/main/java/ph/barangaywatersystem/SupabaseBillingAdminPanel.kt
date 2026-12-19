@@ -17,6 +17,9 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -31,7 +34,7 @@ import ph.barangaywatersystem.network.GenerateBillsRequest
 import ph.barangaywatersystem.network.SupabaseConfiguration
 
 @Composable
-fun SupabaseBillingAdminPanel(associationId: String, accessToken: String) {
+fun SupabaseBillingAdminPanel(associationId: String, accessToken: String, associationName: String = "Water Association") {
     val scope = rememberCoroutineScope()
     val api = remember { ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseBillingManagementApi::class.java) }
     val readingApi = remember { ApiClient.create(SupabaseConfiguration.projectUrl).create(SupabaseReadingQueryApi::class.java) }
@@ -52,6 +55,31 @@ fun SupabaseBillingAdminPanel(associationId: String, accessToken: String) {
     var dueAt by remember { mutableStateOf("") }
     var status by remember { mutableStateOf("Refresh to load association billing data.") }
     var busy by remember { mutableStateOf(false) }
+    var statementBusy by remember { mutableStateOf(false) }
+    var statementStatus by remember { mutableStateOf("") }
+    var statementLayout by remember { mutableIntStateOf(9) }
+    var pendingBulkPdf by remember { mutableStateOf<ByteArray?>(null) }
+    val context = LocalContext.current
+    val bulkStatementLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val bytes = pendingBulkPdf
+        if (uri == null) {
+            statementStatus = "Statement printing cancelled."
+        } else if (bytes == null) {
+            statementStatus = "No statement PDF is ready."
+        } else {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: error("Unable to open the selected save location.")
+                statementStatus = "Long-bond statement PDF saved. Open it and print on 8.5 × 13 inch paper at actual size."
+            } catch (_: Exception) {
+                statementStatus = "Could not save the statement PDF. Try another location."
+            } finally {
+                pendingBulkPdf = null
+            }
+        }
+    }
 
     fun refresh() {
         scope.launch {
@@ -157,6 +185,49 @@ fun SupabaseBillingAdminPanel(associationId: String, accessToken: String) {
                     finally { busy = false }
                 }
             }) { Text("Generate bills for selected period") }
+
+        Text("Bulk consumer statements", style = MaterialTheme.typography.titleMedium)
+        Text("Prepare the selected billing period for long-bond paper (8.5 × 13 inches). Each page contains 9 or 12 consumer statements.", style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(enabled = !statementBusy, onClick = { statementLayout = 9 }) {
+                Text(if (statementLayout == 9) "✓ 9 per sheet" else "9 per sheet")
+            }
+            OutlinedButton(enabled = !statementBusy, onClick = { statementLayout = 12 }) {
+                Text(if (statementLayout == 12) "✓ 12 per sheet" else "12 per sheet")
+            }
+        }
+        Button(
+            enabled = !statementBusy && selectedPeriod.isNotBlank(),
+            onClick = {
+                scope.launch {
+                    statementBusy = true
+                    statementStatus = "Loading issued bills for the selected period…"
+                    try {
+                        val bills = api.listBulkStatementBills(
+                            anon, bearer,
+                            associationFilter = "eq.$associationId",
+                            periodFilter = "eq.$selectedPeriod"
+                        )
+                        if (bills.isEmpty()) {
+                            statementStatus = "No issued bills were found for this period."
+                        } else {
+                            pendingBulkPdf = BulkStatementPdf.render(
+                                associationName, periods.firstOrNull { it.id == selectedPeriod }?.period_code.orEmpty(),
+                                bills, statementLayout
+                            )
+                            val periodName = periods.firstOrNull { it.id == selectedPeriod }?.period_code ?: "period"
+                            bulkStatementLauncher.launch("BWS-Bulk-Statements-$periodName-$statementLayout-up.pdf")
+                            statementStatus = "Prepared ${bills.size} consumer statements."
+                        }
+                    } catch (_: Exception) {
+                        statementStatus = "Could not prepare statements. Check billing.read, consumer.read, and payment.read permissions."
+                    } finally {
+                        statementBusy = false
+                    }
+                }
+            }
+        ) { Text(if (statementBusy) "Preparing…" else "Prepare bulk statement PDF") }
+        if (statementStatus.isNotBlank()) Text(statementStatus, style = MaterialTheme.typography.bodySmall)
 
         Text("Overdue accounts", style = MaterialTheme.typography.titleMedium)
         if (overdue.isEmpty()) Text("No overdue accounts returned, or this account lacks payment.read/billing.manage.")
