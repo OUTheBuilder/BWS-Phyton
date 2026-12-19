@@ -24,7 +24,8 @@ def test_offline_sync_and_both_bill_generators_lock_the_same_period_row():
     assert "bp.id = requested.billing_period_id" in sync_lock
     assert "order by bp.association_id, bp.id" in sync_lock
     assert "for update of bp" in sync_lock
-    assert sync_lock.index("for update of bp") < sync_lock.index(
+    replacement_body = sync_lock.split("v_new text := $new$", 1)[1].split("$new$", 1)[0]
+    assert replacement_body.index("for update of bp") < replacement_body.index(
         "for v_item in select value from jsonb_array_elements(p_submissions) loop"
     )
 
