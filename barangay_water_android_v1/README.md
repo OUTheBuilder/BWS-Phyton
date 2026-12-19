@@ -26,7 +26,7 @@ These are **code-presence findings**, not confirmation that every path works aga
 
 ## Remaining release gates
 
-1. **Deploy and verify Supabase:** review and apply migrations in order; deploy required Edge Functions; configure Auth, Storage, scheduled jobs, roles, permissions, and the first Association Admin. Phases 12, 15–19, 21–22, 24–30, 31–33, 53–58 and the effective-permissions RPC have now been applied. All five required Edge Functions are active. Live role-based and tenant-isolation testing remains pending.
+1. **Deploy and verify Supabase:** review and apply migrations in order; deploy required Edge Functions; configure Auth, Storage, scheduled jobs, roles, permissions, and the first Association Admin. Phases 12, 15–19, 21–22, 24–33, and 53–60 (plus the effective-permissions RPC) have now been applied. All five required Edge Functions are active. Live role-based and tenant-isolation testing remains pending.
 2. **Run live role-based tests:** consumer, treasurer, Association Admin, and meter reader; include association-isolation and unauthorized-action tests.
 3. **Validate critical workflows end to end:** offline reading sync and duplicate handling, correction approvals, bill generation, partial payments and allocation, payment verification and receipt attribution, private image access, disconnection approval/execution, and announcement acknowledgements.
 4. **Test on physical Android devices:** Bluetooth printer compatibility, offline behavior, session expiry/recovery, and user-facing flows.
@@ -38,22 +38,22 @@ The following are release gaps, not claims that the existing screens are absent:
 
 ### Not yet implemented or not found in the current Android source
 - Consumer self-application followed by an Association Admin approval queue. The current consumer workflow is admin-provisioned.
-- Password recovery by in-app OTP and an admin-assisted reset flow. Initial password change is implemented; account recovery is a separate feature.
+- In-app OTP recovery is not implemented. Admin-assisted reset code and a service-role session-revocation helper exist in source, but the reset Edge Function is not deployed or connected to the app yet.
 - Individual consumer PDF statement rendering and save-to-device are implemented in source.
-- Bulk long-bond statement export now supports 9 or 12 accounts per 8.5 × 13 inch sheet. It queries bills scoped to the selected association and billing period. Android debug build #316 passed before the later penalty-total adjustment; rebuild and verify the adjusted totals before field use.
+- Bulk long-bond statement export now supports 9 or 12 accounts per 8.5 × 13 inch sheet. It queries bills scoped to the selected association and billing period. Android debug build #317 passed after the penalty-inclusive total adjustment; phone and printer validation are still required.
 - Backend official receipt numbering/series is now installed in Supabase (Phase 30), with a unique association/year sequence on verified payments. End-to-end receipt retrieval, display, printing, and audit verification still need live testing.
 - Device push delivery. The app has an in-app notification inbox and the database has twice-daily announcement reminders, but Firebase/FCM or another push provider is not integrated.
-- Automatic recurring reading-task generation from saved schedules. Schedule configuration and reader routes exist; recurring task creation still needs a scheduler/workflow.
+- Automatic recurring reading-task generation is now implemented in Supabase Phase 59, with a daily scheduled job. It needs field verification after the association configures a schedule.
 - The optional future additions of consumption analytics, maintenance/repair management, and water-infrastructure mapping. These remain later enhancements and must not delay the core water-system release.
 
 ### Implemented in source but not yet live- or field-verified
 - Bluetooth ESC/POS receipt printing exists in `BluetoothReceiptPrinter.kt`; actual printer pairing, cash receipt output, and field reliability still need physical-device testing. This does not implement the missing PDF/bulk statement printing.
-- Supabase-backed authentication, consumer/staff provisioning calls, billing, payments, correction review, disconnection, announcements, and offline sync have code paths in the app. They still depend on the missing Edge Function deployments and the latest unapplied migrations noted in the backend deployment-readiness document.
+- Supabase-backed authentication, consumer/staff provisioning calls, billing, payments, correction review, disconnection, announcements, and offline sync have code paths in the app. The required Edge Functions and migrations are now deployed; live end-to-end tests are still pending.
 - Multi-association isolation, role permissions, and consumer privacy must be tested using separate live accounts across at least two associations.
 - Final app-wide visual review, scrolling/navigation checks, and end-to-end phone testing remain release gates.
 
 ### Release packaging
-- The latest recorded Android debug workflow #308 succeeded: https://github.com/OUTheBuilder/BWS-Phyton/actions/runs/48334701985
+- The latest verified Android debug workflow #317 succeeded: https://github.com/OUTheBuilder/BWS-Phyton/actions/runs/50456641666
 - That is a debug build, not a signed release APK. Stable release-signing secrets still need to be configured privately in GitHub Actions, followed by signed APK installation/update testing.
 
 ## Build and deployment distinction
