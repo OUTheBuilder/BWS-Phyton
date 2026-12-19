@@ -16,7 +16,7 @@ def test_admin_password_reset_requires_scoped_permission_and_revokes_sessions():
     assert "temporary_password" in edge
     assert "must_change_password: true" in edge
     assert 'admin.rpc("revoke_user_sessions"' in edge
-    assert "auth.jwt()->>'role' <> 'service_role'" in migration
+    assert "v_role <> 'service_role'" in migration
     assert "delete from auth.sessions where user_id=p_user_id" in migration
     assert "to service_role" in migration
     assert "from public, anon, authenticated" in migration
