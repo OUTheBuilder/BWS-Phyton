@@ -235,7 +235,9 @@ The Android project now contains:
 
 The reader must first be provisioned in Supabase, have the correct association role/permissions and consumer route assignment, sign in with their Supabase email, request device enrollment, and wait for an administrator to approve the device. A reading saved before the new association/device context is available cannot be synchronized through the Supabase path.
 
-Important integration boundary: the large existing Compose workspace still contains legacy FastAPI calls for consumer management, billing-period/outstanding-consumer loading, payment settings and operations, and other staff screens. Only authentication/session restore, initial password change, device enrollment request, and the outbox sync path have been switched to Supabase so far. The older API screens are not yet Supabase-connected. The app build has not yet been confirmed successful by GitHub Actions, and no APK is ready to install from this change set until that build passes.
+Current integration status: the Android source now has Supabase-backed paths for authentication/session restore, association selection and effective permissions, initial password change, reader-device enrollment, offline reading sync and private meter-photo uploads, consumer records/provisioning, staff and role management, billing-period and outstanding-reading queries, reading-correction review, rate plans and bill generation, payment settings and payment operations, the consumer portal, disconnection workflows, reading schedules/routes, and the community announcement/comment/acknowledgement panel. The normal configured build selects these Supabase paths. Legacy FastAPI API contracts and fallback branches remain in the source for selected screens, so those paths must be either retired or kept deliberately supported; they are not a reason to deploy an unneeded FastAPI server if the Supabase path is used.
+
+The current `SyncWorker` uses `SupabaseFunctionsApi` when Supabase is configured. It scopes queued readings by association and approved device, uploads an optional photo to private Storage, and then calls `sync-meter-readings` with the user's access token. This client-side implementation is present in the repository, but live synchronization still depends on deploying that Edge Function and applying the latest database migrations. A successful Android debug build proves compilation only, not live workflow readiness.
 
 
 
@@ -251,7 +253,7 @@ Adds a security-invoker view for outstanding consumers in open/reading billing p
 
 Migration: `migrations/202611300016_phase16_payment_settings.sql`
 
-Adds a treasurer-controlled RPC for updating the association's GCash and/or Maya number. It checks `payment.settings.manage`, requires at least one valid number, and records the acting user in the audit log. The Android treasurer settings panel now reads and saves these values through Supabase when configured. Payment collection, proof submission, treasurer verification, and bill allocation screens are still legacy FastAPI integrations.
+Adds a treasurer-controlled RPC for updating the association's GCash and/or Maya number. It checks `payment.settings.manage`, requires at least one valid number, and records the acting user in the audit log. The Android treasurer settings panel now reads and saves these values through Supabase when configured. Later Android integration phases now provide Supabase-backed cash collection, electronic-payment submission/review, and allocation flows when Supabase is configured. These paths are implemented in source but still require live testing; official receipt numbering and physical printer validation remain incomplete.
 
 
 
