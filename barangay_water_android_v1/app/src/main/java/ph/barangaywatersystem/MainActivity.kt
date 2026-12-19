@@ -186,6 +186,8 @@ private fun MeterReaderLocalScreen(
     var consumerPaymentProofContentType by remember { mutableStateOf<String?>(null) }
     var consumerPaymentProofStatus by remember { mutableStateOf("Payment screenshot is optional; transaction reference is required.") }
     var consumerPortalStatus by remember { mutableStateOf("") }
+    var pendingStatementPdf by remember { mutableStateOf<ByteArray?>(null) }
+    var statementPdfStatus by remember { mutableStateOf("") }
     var loadingConsumerPortal by remember { mutableStateOf(false) }
     var submittingConsumerOnlinePayment by remember { mutableStateOf(false) }
     var activeSection by remember { mutableStateOf("Home") }
@@ -323,6 +325,26 @@ private fun MeterReaderLocalScreen(
                 consumerPaymentProofBase64 = null
                 consumerPaymentProofContentType = null
                 consumerPaymentProofStatus = "Could not read the selected screenshot."
+            }
+        }
+    }
+    val statementPdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        val bytes = pendingStatementPdf
+        if (uri == null) {
+            statementPdfStatus = "PDF save was cancelled."
+        } else if (bytes == null) {
+            statementPdfStatus = "No statement PDF is ready to save."
+        } else {
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: error("Unable to open the selected save location.")
+                statementPdfStatus = "PDF statement saved successfully."
+            } catch (_: Exception) {
+                statementPdfStatus = "Could not save the PDF statement. Try another location."
+            } finally {
+                pendingStatementPdf = null
             }
         }
     }
@@ -817,6 +839,24 @@ private fun MeterReaderLocalScreen(
                         Text("Total: PHP ${bill.total_amount} · Paid: PHP ${bill.amount_paid}")
                         Text("Remaining balance: PHP ${bill.balance} · Status: ${bill.status}")
                         Text("Due: ${bill.due_at.orEmpty()}", style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(
+                            onClick = {
+                                val consumer = consumerPortalProfile
+                                if (consumer == null) {
+                                    statementPdfStatus = "Refresh your account details before downloading a statement."
+                                } else {
+                                    val reading = consumerPortalReadings.firstOrNull { it.period_code == bill.period_code }
+                                    pendingStatementPdf = ConsumerStatementPdf.render(consumer, bill, reading)
+                                    val safeAccount = consumer.account_number.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                    val safePeriod = bill.period_code.replace(Regex("[^A-Za-z0-9_-]"), "_")
+                                    statementPdfLauncher.launch("BWS-Statement-$safeAccount-$safePeriod.pdf")
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Download PDF statement") }
+                        if (statementPdfStatus.isNotBlank()) {
+                            Text(statementPdfStatus, style = MaterialTheme.typography.bodySmall)
+                        }
                         if ((bill.balance.toBigDecimalOrNull() ?: java.math.BigDecimal.ZERO) > java.math.BigDecimal.ZERO) {
                             TextButton(onClick = {
                                 selectedConsumerBill = bill
