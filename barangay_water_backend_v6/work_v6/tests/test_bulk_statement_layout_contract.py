@@ -13,7 +13,7 @@ def test_long_bond_bulk_statement_layout_supports_nine_and_twelve_per_sheet():
     assert "612" in renderer and "936" in renderer
     assert "statementsPerPage == 9 || statementsPerPage == 12" in renderer
     assert "val rows = if (statementsPerPage == 9) 3 else 4" in renderer
-    assert "statementsPerPage" in panel
+    assert "statementLayout" in panel
     assert "Prepare bulk statement PDF" in panel
     assert "application/pdf" in panel
     assert "bills_association_id_consumer_id_fkey" in api
