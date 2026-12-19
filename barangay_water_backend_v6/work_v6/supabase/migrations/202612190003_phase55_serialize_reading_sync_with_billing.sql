@@ -14,9 +14,9 @@ $old$;
   from public.billing_periods bp
   join (
     select distinct
-      (submission->>'association_id')::uuid as association_id,
-      (submission->>'billing_period_id')::uuid as billing_period_id
-    from jsonb_array_elements(p_submissions) as submission
+      (item.submission->>'association_id')::uuid as association_id,
+      (item.submission->>'billing_period_id')::uuid as billing_period_id
+    from jsonb_array_elements(p_submissions) as item(submission)
   ) requested
     on bp.association_id = requested.association_id
    and bp.id = requested.billing_period_id
