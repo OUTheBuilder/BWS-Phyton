@@ -297,3 +297,52 @@ def test_removed_reader_consumer_assignment_cannot_sync(reading_env):
     assert db.query(MeterReading).count() == 0
     assert db.query(ReadingSubmission).count() == 0
     assert db.query(AuditLog).count() == 0
+
+def test_reused_submission_id_for_another_consumer_is_rejected(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    client_id = uuid4()
+    original = _submission(consumer, period, device, now, "120", client_submission_id=client_id)
+    first = sync_readings(SyncBatchIn(submissions=[original]), reader, db)
+    assert first["results"][0]["status"] == "SYNCED"
+
+    other_consumer = Consumer(
+        association_id=consumer.association_id, account_number="T-003",
+        first_name="Casey", last_name="Test", address="Test address"
+    )
+    db.add(other_consumer)
+    db.commit()
+    reused = _submission(
+        other_consumer, period, device, now + timedelta(minutes=1), "130",
+        client_submission_id=client_id
+    )
+    result = sync_readings(SyncBatchIn(submissions=[reused]), reader, db)
+
+    assert result["results"][0]["status"] == "REJECTED"
+    assert "different reading" in result["results"][0]["reason"].lower()
+    assert db.query(MeterReading).count() == 1
+    assert db.query(ReadingSubmission).count() == 1
+
+
+def test_reused_submission_id_for_another_device_is_rejected(reading_env):
+    db, reader, consumer, period, device, now = reading_env
+    client_id = uuid4()
+    original = _submission(consumer, period, device, now, "120", client_submission_id=client_id)
+    first = sync_readings(SyncBatchIn(submissions=[original]), reader, db)
+    assert first["results"][0]["status"] == "SYNCED"
+
+    other_device = ReadingDevice(
+        association_id=consumer.association_id, user_id=reader.id,
+        device_key="second-test-device-key", device_name="Second Android", status="active"
+    )
+    db.add(other_device)
+    db.commit()
+    reused = _submission(
+        consumer, period, other_device, now + timedelta(minutes=1), "121",
+        client_submission_id=client_id
+    )
+    result = sync_readings(SyncBatchIn(submissions=[reused]), reader, db)
+
+    assert result["results"][0]["status"] == "REJECTED"
+    assert "different reading" in result["results"][0]["reason"].lower()
+    assert db.query(MeterReading).count() == 1
+    assert db.query(ReadingSubmission).count() == 1
