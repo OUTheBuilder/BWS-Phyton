@@ -145,3 +145,11 @@ Live-project and field validation require the project owner's Supabase configura
 - Backend workflow #304 passed for Phase 53 commit `74002776fc02a8794f2f3447edbff7381b1b3ac2`; dependency installation, backend tests, Compose validation, and backend image build all completed successfully.
 - Added `test_offline_sync_idempotency_migration_contract.py` to assert that the Phase 53 migration fails closed if its expected RPC guard is absent and compares the complete immutable reading payload before accepting a duplicate retry.
 - This is a source-contract test, not proof that the SQL migration has been applied or executed against a live PostgreSQL/Supabase database. Database-level execution and concurrency tests remain required.
+
+
+## 2026-12-19 — protect issued bills from later offline reading sync
+
+- Backend workflow #305 passed for the Phase 53 migration contract test (run 50453824860).
+- Added Phase 54 migration `202612190002_phase54_lock_billed_readings_during_sync.sql`. It adds a bill-existence guard to the Supabase latest-capture-wins upsert, so a later offline submission cannot replace the reading referenced by an issued bill. The new submission remains preserved as a duplicate, with a more accurate resolution note.
+- Added `test_billed_reading_sync_lock_contract.py` to check tenant-scoped bill-to-reading protection and the expected migration patch point.
+- Phase 54 is committed but requires the next backend CI run and live PostgreSQL integration before it can be considered database-verified. This does not replace the required concurrency test for simultaneous sync and bill generation.
