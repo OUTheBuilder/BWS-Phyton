@@ -182,3 +182,15 @@ Live-project and field validation require the project owner's Supabase configura
 - Backend CI #329 passed for anonymous RPC revocation; #331–333 passed for recurring reading-task scheduler and notification behavior. The password-reset contract test initially failed due an incorrect assertion and was corrected in commit `0ec33dc658040b70281fd269b3e33292101830d0`; workflow #338 is running.
 - Remaining mandatory go-live gates: enable leaked-password protection, implement consumer self-application/approval and in-app OTP recovery, complete account-reset deployment safely, live role/tenant tests with separate users, physical printer and phone testing, backup/restore validation, stable release signing, and controlled field testing.
 - Live project currently has zero consumer records, bills, payments, and active reading schedules. No real operating records were seeded or fabricated during this work.
+
+
+## 2026-12-20 — Actions state rechecked and release gates reprioritized
+
+- Re-read the current `main` branch and the latest eight Actions runs before making changes. No workflow was running at inspection time.
+- Android debug build #319 (run `50456995737`, commit `9cf355c68532b82bb423b9db9632f0c575fe0cd9`) completed successfully.
+- Backend v0.6 checks #339 (run `50456937210`, commit `d5bc31529ff09035ad31e0973e1dada3b482be64`) completed successfully. Backend #338 (run `50456905754`) also passed after the preceding #337/#336 failures; no currently active run was found.
+- The prior progress entry's statement that backend #338 was still running is superseded by the completed run result above. Android #319 is also now verified.
+- The next mandatory application milestone remains consumer self-application with association-admin review/approval, followed by consumer in-app OTP recovery and a safely deployable admin-assisted reset. The app currently lacks the consumer self-application/approval flow; the admin reset Edge Function is source-only and was not deployed.
+- Release blockers remain: live tenant/role tests with separate provisioned users, Android phone and Bluetooth printer validation, backup/restore evidence, enabling leaked-password protection, review of authenticated SECURITY DEFINER RPC grants, and stable release signing. Do not mark production readiness based on CI alone.
+- No production database, credentials, secrets, user records, or live configuration were changed in this verification pass.
+- Next implementation target: consumer self-application and admin approval, with tenant-scoped persistence, audit events, and negative authorization tests. Preserve the approved app icon and all existing association/device/offline-sync boundaries.
