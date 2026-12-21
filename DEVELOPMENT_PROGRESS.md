@@ -194,3 +194,13 @@ Live-project and field validation require the project owner's Supabase configura
 - Release blockers remain: live tenant/role tests with separate provisioned users, Android phone and Bluetooth printer validation, backup/restore evidence, enabling leaked-password protection, review of authenticated SECURITY DEFINER RPC grants, and stable release signing. Do not mark production readiness based on CI alone.
 - No production database, credentials, secrets, user records, or live configuration were changed in this verification pass.
 - Next implementation target: consumer self-application and admin approval, with tenant-scoped persistence, audit events, and negative authorization tests. Preserve the approved app icon and all existing association/device/offline-sync boundaries.
+
+
+## 2026-12-21 — consumer self-application submission endpoint
+
+- Verified prior consumer application review backend workflows #340 and #341 passed (runs 50650984516 and 50650988256).
+- Added `create-consumer-application` Supabase Edge Function. It validates an active association, required identity/address fields, and a JPEG/PNG/WebP selfie up to 5 MB; stores the selfie in the existing private bucket under an association/application-scoped path; and creates only a pending application. It deliberately does not create an Auth identity or active consumer account.
+- Added source-contract tests for association validation, file constraints, private storage path/rollback, and the no-account-before-approval rule.
+- Commits: function `e82ac13360e12eccafa57247a5c41b714efecabb`; tests `78eea9e1ce54200d0de4db209c99c9b9723a65f1`.
+- Backend workflow verification is pending. The function is source-only and is not deployed or connected to Android. Public endpoint abuse/rate limiting and applicant UI integration remain unfinished. Live testing requires the owner-controlled Supabase project and test associations; no production data was changed.
+- Next: verify backend CI, then implement Android submission and association-admin review UI, followed by deploy-time endpoint protection/rate limiting and live tenant-isolation tests.
