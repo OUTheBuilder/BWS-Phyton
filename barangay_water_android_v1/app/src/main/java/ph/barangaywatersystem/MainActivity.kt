@@ -86,6 +86,9 @@ import ph.barangaywatersystem.network.SupabasePaymentOperationsApi
 import ph.barangaywatersystem.network.SupabaseConsumerPortalApi
 import ph.barangaywatersystem.network.SupabaseConsumerProvisioningApi
 import ph.barangaywatersystem.network.SupabaseConsumerManagementApi
+import ph.barangaywatersystem.network.SupabaseConsumerApplicationsApi
+import ph.barangaywatersystem.network.SupabaseConsumerApplication
+import ph.barangaywatersystem.network.ReviewConsumerApplicationRequest
 import ph.barangaywatersystem.network.SupabaseStaffManagementApi
 import ph.barangaywatersystem.network.CreateSupabaseRoleRequest
 import ph.barangaywatersystem.network.ReplaceSupabaseRolePermissionsRequest
@@ -145,6 +148,11 @@ private fun MeterReaderLocalScreen(
     var passwordStatus by remember { mutableStateOf("") }
     var changingPassword by remember { mutableStateOf(false) }
     var consumers by remember { mutableStateOf<List<ConsumerRecord>>(emptyList()) }
+    var pendingConsumerApplications by remember { mutableStateOf<List<SupabaseConsumerApplication>>(emptyList()) }
+    var pendingApplicationsStatus by remember { mutableStateOf("") }
+    var loadingPendingApplications by remember { mutableStateOf(false) }
+    var reviewingApplicationId by remember { mutableStateOf("") }
+    var applicationSelfies by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
     var consumerStatus by remember { mutableStateOf("") }
     var consumerSearch by remember { mutableStateOf("") }
     var sortConsumersByAccount by remember { mutableStateOf(false) }
@@ -1023,6 +1031,132 @@ private fun MeterReaderLocalScreen(
         } else {
         if (activeSection == "Consumers") {
         Divider()
+        if (profile != null && effectivePermissions.contains("consumer.application.review")) {
+            Card(Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Consumer self-applications", style = MaterialTheme.typography.titleMedium)
+                    Text("Review applications submitted by residents of this association. Approval creates the consumer record; account login provisioning remains a separate authorized step.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(
+                        enabled = !loadingPendingApplications,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            loadingPendingApplications = true
+                            pendingApplicationsStatus = "Loading pending applications…"
+                            scope.launch {
+                                try {
+                                    val token = sessions.accessToken() ?: error("Session expired")
+                                    val associationId = sessions.associationId() ?: error("No active association")
+                                    pendingConsumerApplications = ApiClient.create(SupabaseConfiguration.projectUrl)
+                                        .create(SupabaseConsumerApplicationsApi::class.java)
+                                        .pendingApplications(SupabaseConfiguration.anonKey, "Bearer $token",
+                                            associationFilter = "eq.$associationId")
+                                    pendingApplicationsStatus = if (pendingConsumerApplications.isEmpty()) "There are no pending applications for this association." else "${pendingConsumerApplications.size} pending application(s)."
+                                } catch (_: Exception) {
+                                    pendingApplicationsStatus = "Could not load applications. Check your association review permission and connection."
+                                } finally { loadingPendingApplications = false }
+                            }
+                        }
+                    ) { Text(if (loadingPendingApplications) "Loading…" else "Refresh pending applications") }
+                    if (pendingApplicationsStatus.isNotBlank()) Text(pendingApplicationsStatus, style = MaterialTheme.typography.bodySmall)
+                    pendingConsumerApplications.forEach { application ->
+                        var reviewAccountNumber by remember(application.id) { mutableStateOf("") }
+                        var reviewNote by remember(application.id) { mutableStateOf("") }
+                        Card(Modifier.fillMaxWidth()) {
+                            Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text("${application.first_name} ${application.middle_name.orEmpty()} ${application.last_name}".trim(), style = MaterialTheme.typography.titleSmall)
+                                Text("Address: ${application.address}")
+                                if (!application.sitio_purok.isNullOrBlank()) Text("Sitio / Purok: ${application.sitio_purok}")
+                                if (!application.contact_number.isNullOrBlank()) Text("Contact: ${application.contact_number}")
+                                if (!application.messenger_account.isNullOrBlank()) Text("Messenger: ${application.messenger_account}")
+                                Text("Submitted: ${application.submitted_at}", style = MaterialTheme.typography.bodySmall)
+                                OutlinedButton(
+                                    enabled = !applicationSelfies.containsKey(application.id),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        scope.launch {
+                                            try {
+                                                val token = sessions.accessToken() ?: error("Session expired")
+                                                val bytes = ApiClient.create(SupabaseConfiguration.projectUrl)
+                                                    .create(SupabaseStorageApi::class.java)
+                                                    .downloadPrivateObject(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                        "consumer-selfies", application.selfie_storage_path).bytes()
+                                                val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                                                    ?: error("Unreadable selfie image")
+                                                applicationSelfies = applicationSelfies + (application.id to bitmap.asImageBitmap())
+                                            } catch (_: Exception) {
+                                                pendingApplicationsStatus = "Could not open the private selfie. Confirm review permission and storage access."
+                                            }
+                                        }
+                                    }
+                                ) { Text(if (applicationSelfies.containsKey(application.id)) "Selfie loaded" else "View applicant selfie") }
+                                applicationSelfies[application.id]?.let { photo ->
+                                    Image(bitmap = photo, contentDescription = "Applicant selfie", modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp))
+                                }
+                                OutlinedTextField(
+                                    value = reviewAccountNumber,
+                                    onValueChange = { reviewAccountNumber = it },
+                                    label = { Text("New account number (required to approve)") },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    singleLine = true
+                                )
+                                OutlinedTextField(
+                                    value = reviewNote,
+                                    onValueChange = { reviewNote = it },
+                                    label = { Text("Review note / rejection reason") },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(
+                                        enabled = reviewingApplicationId.isBlank() && reviewAccountNumber.isNotBlank(),
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            reviewingApplicationId = application.id
+                                            scope.launch {
+                                                try {
+                                                    val token = sessions.accessToken() ?: error("Session expired")
+                                                    val associationId = sessions.associationId() ?: error("No active association")
+                                                    ApiClient.create(SupabaseConfiguration.projectUrl)
+                                                        .create(SupabaseConsumerApplicationsApi::class.java)
+                                                        .reviewApplication(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                            ReviewConsumerApplicationRequest(associationId, application.id, "approve",
+                                                                reviewAccountNumber.trim(), reviewNote.trim().ifBlank { null }))
+                                                    pendingConsumerApplications = pendingConsumerApplications.filterNot { it.id == application.id }
+                                                    pendingApplicationsStatus = "Application approved. Consumer record created; issue login credentials through the authorized consumer account workflow."
+                                                } catch (_: Exception) {
+                                                    pendingApplicationsStatus = "Approval failed. Check account-number uniqueness, association permission, and connection."
+                                                } finally { reviewingApplicationId = "" }
+                                            }
+                                        }
+                                    ) { Text(if (reviewingApplicationId == application.id) "Working…" else "Approve") }
+                                    OutlinedButton(
+                                        enabled = reviewingApplicationId.isBlank() && reviewNote.trim().length >= 3,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            reviewingApplicationId = application.id
+                                            scope.launch {
+                                                try {
+                                                    val token = sessions.accessToken() ?: error("Session expired")
+                                                    val associationId = sessions.associationId() ?: error("No active association")
+                                                    ApiClient.create(SupabaseConfiguration.projectUrl)
+                                                        .create(SupabaseConsumerApplicationsApi::class.java)
+                                                        .reviewApplication(SupabaseConfiguration.anonKey, "Bearer $token",
+                                                            ReviewConsumerApplicationRequest(associationId, application.id, "reject",
+                                                                p_review_note = reviewNote.trim()))
+                                                    pendingConsumerApplications = pendingConsumerApplications.filterNot { it.id == application.id }
+                                                    pendingApplicationsStatus = "Application rejected and review recorded in the audit history."
+                                                } catch (_: Exception) {
+                                                    pendingApplicationsStatus = "Rejection failed. Check your association review permission and connection."
+                                                } finally { reviewingApplicationId = "" }
+                                            }
+                                        }
+                                    ) { Text("Reject") }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if (profile != null && profile?.must_change_password == false) {
             OutlinedButton(
                 onClick = { showConsumerRegistration = !showConsumerRegistration },
