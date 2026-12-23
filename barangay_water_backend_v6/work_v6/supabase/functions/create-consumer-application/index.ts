@@ -57,6 +57,24 @@ Deno.serve(async (req: Request) => {
   if (associationError) return json({ error: "Could not validate association" }, 500);
   if (!association) return json({ error: "Association not found or not accepting applications" }, 404);
 
+  // Rate-limit before uploading any applicant-controlled content. Store only a SHA-256
+  // network bucket, never the raw client address.
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",").map(v => v.trim()).filter(Boolean);
+  const networkAddress = req.headers.get("cf-connecting-ip")?.trim()
+    || req.headers.get("x-real-ip")?.trim()
+    || forwarded?.[forwarded.length - 1];
+  if (!networkAddress) return json({ error: "Could not establish a network rate-limit bucket; try again later" }, 503);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(networkAddress));
+  const networkBucketHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  const { data: rateAllowed, error: rateError } = await admin.rpc("consume_consumer_application_rate_limit", {
+    p_association_id: associationId,
+    p_network_bucket_hash: networkBucketHash,
+    p_limit: 10,
+    p_window_seconds: 3600,
+  });
+  if (rateError) return json({ error: "Application protection is temporarily unavailable; please try again later" }, 503);
+  if (rateAllowed !== true) return json({ error: "Too many applications from this network for this association. Please try again later." }, 429);
+
   const applicationId = crypto.randomUUID();
   const extension = mime === "image/jpeg" ? "jpg" : mime === "image/png" ? "png" : "webp";
   const objectPath = `${associationId}/applications/${applicationId}/selfie.${extension}`;
