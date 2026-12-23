@@ -25,3 +25,19 @@ def test_applicant_does_not_get_auth_or_active_consumer_account():
     assert "auth.admin.createUser" not in source
     assert 'from("consumers")' not in source
     assert "No consumer login has been created." in source
+
+
+def test_public_application_is_rate_limited_before_selfie_upload():
+    source = FUNCTION.read_text(encoding="utf-8")
+    migration = (ROOT / "supabase" / "migrations" / "202612230001_phase62_consumer_application_rate_limit.sql").read_text(encoding="utf-8")
+    assert 'consume_consumer_application_rate_limit' in source
+    assert 'p_limit: 10' in source
+    assert 'p_window_seconds: 3600' in source
+    assert 'status: 429' in source
+    assert source.index('consume_consumer_application_rate_limit') < source.index('from("consumer-selfies").upload')
+    assert 'networkBucketHash' in source
+    assert 'network_bucket_hash text not null' in migration
+    assert 'revoke all on function public.consume_consumer_application_rate_limit' in migration
+    assert 'to service_role' in migration
+    assert 'from public,anon,authenticated,service_role' in migration
+    assert 'request_count+1' in migration
