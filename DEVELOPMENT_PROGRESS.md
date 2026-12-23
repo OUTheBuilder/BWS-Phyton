@@ -204,3 +204,14 @@ Live-project and field validation require the project owner's Supabase configura
 - Commits: function `e82ac13360e12eccafa57247a5c41b714efecabb`; tests `78eea9e1ce54200d0de4db209c99c9b9723a65f1`.
 - Backend workflow verification is pending. The function is source-only and is not deployed or connected to Android. Public endpoint abuse/rate limiting and applicant UI integration remain unfinished. Live testing requires the owner-controlled Supabase project and test associations; no production data was changed.
 - Next: verify backend CI, then implement Android submission and association-admin review UI, followed by deploy-time endpoint protection/rate limiting and live tenant-isolation tests.
+
+
+## 2026-12-23 — consumer application abuse throttling
+
+- Inspected the current main branch and GitHub Actions before feature work. Android workflows #320 and #321 passed; backend workflows #340–#343 passed. No workflow was active at inspection time.
+- Added Phase 62 migration 202612230001_phase62_consumer_application_rate_limit.sql: an atomic, association-scoped fixed-window counter with a service-role-only RPC. It stores a SHA-256 network bucket hash rather than raw IP addresses and allows up to 10 application attempts per network bucket per association per hour.
+- Updated the public create-consumer-application Edge Function to enforce the limit before selfie upload, fail closed if the network bucket or limiter is unavailable, and return HTTP 429 when the limit is exceeded.
+- Added backend source-contract coverage for rate-limit ordering, thresholds, RPC privileges, and private state.
+- Commits: migration ef680b1011a6b1741cdf39a32c1aa850a5790e73; endpoint 02a4dddc711f71343efff9e50633bb806eea3568; tests 22ed4b9511eed0f23522834b56f6acc0cdf32294.
+- Verification is pending. The migration has not been applied to the live Supabase project and the Edge Function has not been deployed. Android public application submission UI is still unfinished; the current Android app includes the staff-side review interface only.
+- Next: verify backend CI; if successful, add the public application submission screen and safe association discovery path. Then provision consumer login only after approval. Live validation still requires owner-controlled Supabase test environment, valid association fixtures, and test accounts. Preserve tenant isolation, existing permissions/audit history, offline sync, and the approved app icon.
