@@ -33,7 +33,7 @@ def test_public_application_is_rate_limited_before_selfie_upload():
     assert 'consume_consumer_application_rate_limit' in source
     assert 'p_limit: 10' in source
     assert 'p_window_seconds: 3600' in source
-    assert 'status: 429' in source
+    assert 'Please try again later." }, 429)' in source
     assert source.index('consume_consumer_application_rate_limit') < source.index('from("consumer-selfies").upload')
     assert 'networkBucketHash' in source
     assert 'network_bucket_hash text not null' in migration
