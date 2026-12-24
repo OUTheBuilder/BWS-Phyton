@@ -215,3 +215,12 @@ Live-project and field validation require the project owner's Supabase configura
 - Commits: migration ef680b1011a6b1741cdf39a32c1aa850a5790e73; endpoint 02a4dddc711f71343efff9e50633bb806eea3568; tests 22ed4b9511eed0f23522834b56f6acc0cdf32294.
 - Verification is pending. The migration has not been applied to the live Supabase project and the Edge Function has not been deployed. Android public application submission UI is still unfinished; the current Android app includes the staff-side review interface only.
 - Next: verify backend CI; if successful, add the public application submission screen and safe association discovery path. Then provision consumer login only after approval. Live validation still requires owner-controlled Supabase test environment, valid association fixtures, and test accounts. Preserve tenant isolation, existing permissions/audit history, offline sync, and the approved app icon.
+
+
+## 2026-12-24 — consumer application rate-limit CI assertion repair
+
+- Inspected current main and all recent Actions runs before changes. Backend #344 and #345 passed; backend #346 failed in pytest (190 passed, one failed). Android #320 and #321 passed.
+- Failure was a brittle source-contract assertion expecting the literal text `status: 429`; the Edge Function correctly passes the status as the second argument to its shared JSON response helper (`json(body, 429)`). The endpoint's rate limit still executes before selfie upload and fails closed on missing rate-limit service/network identity.
+- Updated the test to assert the actual helper-call contract rather than a nonexistent Response initializer property. No runtime behavior or database schema was changed.
+- Fix commit: d858973f1b86a2900962f703ae19ade5ff555384. Backend CI verification is pending.
+- Next: verify the new backend workflow. If it passes, continue the Android public application form and submission integration; keep live Supabase migration/deployment, OTP recovery, physical-device/printer tests, backup/restore, and stable release signing as outstanding gates.
