@@ -140,6 +140,7 @@ private fun MeterReaderLocalScreen(
     var associationMenuExpanded by remember { mutableStateOf(false) }
     var loginMessage by remember { mutableStateOf("Staff login requires a configured HTTPS backend.") }
     var loggingIn by remember { mutableStateOf(false) }
+    var showPublicConsumerApplication by remember { mutableStateOf(false) }
     var enrolling by remember { mutableStateOf(false) }
     var deviceStatus by remember { mutableStateOf("") }
     var currentPassword by remember { mutableStateOf("") }
@@ -516,6 +517,12 @@ private fun MeterReaderLocalScreen(
         }
 
         if (profile == null) {
+            if (showPublicConsumerApplication) {
+                PublicConsumerApplicationScreen(onBack = { showPublicConsumerApplication = false })
+            } else {
+            Button(onClick = { showPublicConsumerApplication = true }, modifier = Modifier.fillMaxWidth()) {
+                Text("Apply for a consumer account")
+            }
             if (!SupabaseConfiguration.isConfigured()) {
             Text("Backend connection", style = MaterialTheme.typography.titleMedium)
             OutlinedTextField(
@@ -606,6 +613,7 @@ private fun MeterReaderLocalScreen(
                 } else loginMessage,
                 style = MaterialTheme.typography.bodySmall
             )
+            }
         } else {
             Text("Signed in: ${profile?.first_name} ${profile?.last_name} · ${profile?.account_type}")
             val activeAssociationId = sessions.associationId() ?: profile?.association_id.orEmpty()
