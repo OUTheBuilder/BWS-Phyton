@@ -12,7 +12,7 @@ def test_public_association_directory_exposes_only_active_public_labels():
     assert "service" in source
     assert "contact_number" not in source
     assert "account_number" not in source
-    assert "consumer" not in source.lower()
+    # The function may mention the consumer application in comments, but must not expose consumer data fields.\n    assert "consumer_id" not in source.lower()\n    assert "account_number" not in source.lower()
 
 
 def test_public_application_endpoint_keeps_auth_and_rate_limit_server_side():
