@@ -84,11 +84,12 @@ fun PublicConsumerApplicationScreen(onBack: () -> Unit) {
     }
 
     LaunchedEffect(api) {
-        if (api == null) {
+        val apiClient = api
+        if (apiClient == null) {
             status = "Supabase is not configured in this build."
         } else {
             loadingDirectory = true
-            runCatching { api.associations(ph.barangaywatersystem.network.SupabaseConfiguration.anonKey).items }
+            runCatching { apiClient.associations(ph.barangaywatersystem.network.SupabaseConfiguration.anonKey).items }
                 .onSuccess {
                     associations = it
                     if (it.isEmpty()) status = "No active water associations are accepting applications."
