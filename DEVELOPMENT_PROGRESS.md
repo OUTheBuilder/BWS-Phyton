@@ -235,3 +235,12 @@ Live-project and field validation require the project owner's Supabase configura
 - Commits: directory 30d29e87e5d32c82fa9ed251ee80a2d0a87352ef; backend tests c11b8e29e431b7116ebf4bcc12da1c6ee3cc9a79; Android API eeb3f5a9ee794948a53d0c658e0016ecbfd7cb7c; Android form 6aaac46008bbe726e2b7b661b3e2aa571b2933d5; sign-in entry integration 0e920e56f9d5a59519e20626445a984cd6506612.
 - Verification: backend and Android workflows were triggered by these commits and must complete successfully before this milestone is considered build-verified. The Edge Functions have not been deployed to the live Supabase project; the public directory and submission flow are not yet live-device verified.
 - Next: inspect both workflows and repair any CI failures. Then complete camera-based selfie capture (rather than gallery-only selection), public submission error parsing including HTTP 429 messaging, consumer account provisioning after approval, and in-app OTP recovery. Live Supabase testing, RLS/tenant isolation, physical Bluetooth printer validation, backup/restore, and stable release signing remain outstanding.
+
+
+## 2026-12-26 — repair public application CI failures
+
+- Inspected latest main and recent GitHub Actions before editing; no workflows were active. Backend #349 failed one brittle directory source test because it rejected the word "consumer" even in a descriptive comment (192 other tests passed). Android #323 and #324 failed compilation at PublicConsumerApplicationScreen.kt:91 because Kotlin cannot smart-cast a delegated nullable property inside the coroutine.
+- Corrected the backend contract to reject consumer/account data field names rather than harmless descriptive comments.
+- Captured the nullable API in a stable local value inside LaunchedEffect before checking and invoking it, resolving the delegated-property smart-cast error without changing request behavior.
+- Fix commits: Android f9c11e5185316c409765fafec92dec15644ffb24; backend test a50e3d00852ad0d7caf9fa7e1beb4e87ddc6ab4d. Verification workflows triggered by these commits are pending and must pass before this screen is build-verified.
+- Next: inspect the new CI results, then add camera capture and improve structured HTTP error handling (especially rate-limit responses). Consumer login provisioning after approval and in-app OTP recovery remain unfinished. Live Edge Function deployment, Supabase RLS/tenant isolation, physical-device/printer tests, backup/restore, and stable release signing remain production gates.
