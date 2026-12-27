@@ -1,6 +1,8 @@
 package ph.barangaywatersystem
 
+import android.graphics.Bitmap
 import android.util.Base64
+import java.io.ByteArrayOutputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +60,29 @@ fun PublicConsumerApplicationScreen(onBack: () -> Unit) {
     var submitting by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf(false) }
+
+    val selfieCamera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        if (bitmap != null) {
+            runCatching {
+                val output = ByteArrayOutputStream()
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, 85, output)) {
+                    "The camera image could not be compressed."
+                }
+                val bytes = output.toByteArray()
+                require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) {
+                    "The camera selfie must be no larger than 5 MB."
+                }
+                selfieBase64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
+                selfieMime = "image/jpeg"
+                selfieLabel = "Camera selfie captured · ${bytes.size / 1024} KB"
+                status = ""
+            }.onFailure {
+                selfieBase64 = null
+                selfieMime = null
+                selfieLabel = it.message ?: "Could not capture selfie."
+            }
+        }
+    }
 
     val selfiePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -131,8 +156,11 @@ fun PublicConsumerApplicationScreen(onBack: () -> Unit) {
         OutlinedTextField(sitio, { sitio = it }, label = { Text("Sitio / Purok") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(contact, { contact = it }, label = { Text("Contact number") }, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(messenger, { messenger = it }, label = { Text("Messenger account (optional)") }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = { selfieCamera.launch(null) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Take selfie with camera")
+        }
         Button(onClick = { selfiePicker.launch("image/*") }, modifier = Modifier.fillMaxWidth()) {
-            Text(if (selfieBase64 == null) "Select required selfie" else "Change selfie")
+            Text(if (selfieBase64 == null) "Choose selfie from gallery" else "Change selfie")
         }
         Text(selfieLabel, style = MaterialTheme.typography.bodySmall)
         Text("Your selfie is stored in private association storage and is visible only to authorized reviewers.")
