@@ -244,3 +244,12 @@ Live-project and field validation require the project owner's Supabase configura
 - Captured the nullable API in a stable local value inside LaunchedEffect before checking and invoking it, resolving the delegated-property smart-cast error without changing request behavior.
 - Fix commits: Android f9c11e5185316c409765fafec92dec15644ffb24; backend test a50e3d00852ad0d7caf9fa7e1beb4e87ddc6ab4d. Verification workflows triggered by these commits are pending and must pass before this screen is build-verified.
 - Next: inspect the new CI results, then add camera capture and improve structured HTTP error handling (especially rate-limit responses). Consumer login provisioning after approval and in-app OTP recovery remain unfinished. Live Edge Function deployment, Supabase RLS/tenant isolation, physical-device/printer tests, backup/restore, and stable release signing remain production gates.
+
+
+## 2026-12-27 — consumer application camera capture
+
+- Inspected current main and recent Actions before editing. Backend #350 and Android #325 both completed successfully; the latest main progress commit had no active workflow runs.
+- Added an Android camera capture option to the public consumer application using the system camera activity result contract. Captures are compressed to JPEG, checked for a non-empty payload and 5 MB maximum, and submitted through the existing private-selfie upload endpoint. The gallery selection remains available.
+- Implementation commit: 613fb23fced5348c2f07e8684d6b0963a5e2d866. Android build verification is pending.
+- Important limitation: TakePicturePreview returns a preview-sized bitmap, not a full-resolution original. The UI must be tested on physical devices; a full-resolution FileProvider camera capture may be preferable if the reviewer requires higher image detail.
+- Next: verify Android CI; then improve structured HTTP error handling (especially 429), complete approved-consumer Auth provisioning with rollback/audit, and OTP recovery. Live Supabase deployment, RLS/tenant tests, field printing, backup/restore, and release signing remain outstanding.
