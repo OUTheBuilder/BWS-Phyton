@@ -253,3 +253,13 @@ Live-project and field validation require the project owner's Supabase configura
 - Implementation commit: 613fb23fced5348c2f07e8684d6b0963a5e2d866. Android build verification is pending.
 - Important limitation: TakePicturePreview returns a preview-sized bitmap, not a full-resolution original. The UI must be tested on physical devices; a full-resolution FileProvider camera capture may be preferable if the reviewer requires higher image detail.
 - Next: verify Android CI; then improve structured HTTP error handling (especially 429), complete approved-consumer Auth provisioning with rollback/audit, and OTP recovery. Live Supabase deployment, RLS/tenant tests, field printing, backup/restore, and release signing remain outstanding.
+
+
+## 2026-12-28 — approved consumer login provisioning
+
+- Inspected main and recent Actions before changes. Latest Android debug build #326 (run 52029651134) succeeded for camera capture commit; latest backend checks #350 (run 51869651673) succeeded. No relevant workflow was active at inspection.
+- Added a separate `provision-approved-consumer` Edge Function. It requires a valid authenticated registrar, association-scoped `consumer.manage` permission, an application in the same association with status `approved`, and a matching active consumer/account number. It rejects duplicate consumer logins, creates an Auth user/profile/membership, writes an audit event, and rolls back created records if profile, membership, or audit insertion fails. The generated temporary password is returned once and the profile requires a password change.
+- Added source-contract tests for association scoping, approved-state checks, duplicate prevention, rollback, audit, and one-time credential response.
+- Commits: function `ea80ec08409778e3cb8a7c9053972d96823ccb46`; tests `e52cecb9fe28eeb8933d083b9b53ee53b9380d9f`. Backend CI triggered by these commits must pass before this implementation is considered verified.
+- Important remaining integration: Android administrator review UI must call this new endpoint after approval and deliver the one-time credential through the approved printed account-slip flow. Do not expose the temporary password in logs, persistent application state, or ordinary list/detail responses.
+- Live deployment, Supabase RLS/tenant-isolation testing, physical printer testing, OTP recovery, backup/restore, and stable release signing remain outstanding. No live project or production database was changed.
