@@ -263,3 +263,14 @@ Live-project and field validation require the project owner's Supabase configura
 - Commits: function `ea80ec08409778e3cb8a7c9053972d96823ccb46`; tests `e52cecb9fe28eeb8933d083b9b53ee53b9380d9f`. Backend CI triggered by these commits must pass before this implementation is considered verified.
 - Important remaining integration: Android administrator review UI must call this new endpoint after approval and deliver the one-time credential through the approved printed account-slip flow. Do not expose the temporary password in logs, persistent application state, or ordinary list/detail responses.
 - Live deployment, Supabase RLS/tenant-isolation testing, physical printer testing, OTP recovery, backup/restore, and stable release signing remain outstanding. No live project or production database was changed.
+
+
+## 2026-12-29 — Android approved-consumer provisioning API contract
+
+- Inspected current main and latest Actions before editing. Main was at progress commit 82c43a40357725f6b15a14a13d6c3ad6a79d5b8f. Backend #351 and #352 passed; Android #326 passed. No active workflows were listed.
+- Added a dedicated Retrofit API interface for `provision-approved-consumer`, with a minimal request containing only association_id and application_id. The response models the one-time login email/password and mandatory first-login password change.
+- Kept the existing `provision-consumer` API intact because it supports the separate staff-admin-created consumer workflow; changing its route/request would break that existing path.
+- Added source-contract tests asserting the Android endpoint path and minimal request, plus the server-side approved-state, association scope, permission, and audit guards.
+- Commits: Android API `e40177bc969f1fc4075e51d00f80ade73575cad9`; tests `3ded62d7e8b9168a854696a337408eddd7de5de6`.
+- Verification pending: backend and Android workflows for these commits must complete successfully. This is API-layer integration only; the administrator review UI still needs a safe, retryable provision-and-print flow. Avoid placing temporary credentials in logs or long-lived UI state.
+- Next: inspect CI; if successful, wire a retryable provisioning action into the approved-application review flow and show the temporary credentials only in a controlled printable account-slip confirmation. OTP recovery, live Supabase deployment/RLS tests, physical printer/device validation, backup/restore, and signed release remain unfinished.
