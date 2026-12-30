@@ -153,6 +153,7 @@ private fun MeterReaderLocalScreen(
     var pendingApplicationsStatus by remember { mutableStateOf("") }
     var loadingPendingApplications by remember { mutableStateOf(false) }
     var reviewingApplicationId by remember { mutableStateOf("") }
+    var approvedApplicationForProvisioning by remember { mutableStateOf("") }
     var applicationSelfies by remember { mutableStateOf<Map<String, androidx.compose.ui.graphics.ImageBitmap>>(emptyMap()) }
     var consumerStatus by remember { mutableStateOf("") }
     var consumerSearch by remember { mutableStateOf("") }
@@ -1129,7 +1130,8 @@ private fun MeterReaderLocalScreen(
                                                             ReviewConsumerApplicationRequest(associationId, application.id, "approve",
                                                                 reviewAccountNumber.trim(), reviewNote.trim().ifBlank { null }))
                                                     pendingConsumerApplications = pendingConsumerApplications.filterNot { it.id == application.id }
-                                                    pendingApplicationsStatus = "Application approved. Consumer record created; issue login credentials through the authorized consumer account workflow."
+                                                    approvedApplicationForProvisioning = application.id
+                                                    pendingApplicationsStatus = "Application approved. Provision its login below; credentials are returned only once."
                                                 } catch (_: Exception) {
                                                     pendingApplicationsStatus = "Approval failed. Check account-number uniqueness, association permission, and connection."
                                                 } finally { reviewingApplicationId = "" }
@@ -1164,6 +1166,14 @@ private fun MeterReaderLocalScreen(
                     }
                 }
             }
+        }
+        if (approvedApplicationForProvisioning.isNotBlank() && profile != null) {
+            ApprovedConsumerProvisioningPanel(
+                associationId = sessions.associationId().orEmpty(),
+                applicationId = approvedApplicationForProvisioning,
+                accessToken = sessions.accessToken().orEmpty(),
+                onDismiss = { approvedApplicationForProvisioning = "" }
+            )
         }
         if (profile != null && profile?.must_change_password == false) {
             OutlinedButton(
