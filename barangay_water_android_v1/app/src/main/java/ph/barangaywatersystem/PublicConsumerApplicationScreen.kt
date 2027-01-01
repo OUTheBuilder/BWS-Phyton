@@ -25,10 +25,37 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import org.json.JSONObject
 import ph.barangaywatersystem.network.ApiClient
 import ph.barangaywatersystem.network.PublicAssociationChoice
 import ph.barangaywatersystem.network.PublicConsumerApplicationApi
 import ph.barangaywatersystem.network.SubmitConsumerApplicationRequest
+
+private fun consumerApplicationError(error: Throwable): String {
+    if (error is HttpException) {
+        val code = error.code()
+        val payload = runCatching { error.response()?.errorBody()?.string().orEmpty() }.getOrDefault("")
+        val serverMessage = runCatching {
+            val json = JSONObject(payload)
+            json.optString("message").ifBlank { json.optString("error") }
+                .ifBlank { json.optString("detail") }
+        }.getOrDefault("")
+        return when (code) {
+            400, 422 -> serverMessage.ifBlank { "Some application details are invalid. Review the required fields and try again." }
+            401, 403 -> "The application service could not authorize this request. Please try again later."
+            404 -> "The application service is temporarily unavailable. Please try again later."
+            413 -> "The selfie is too large. Choose an image no larger than 5 MB."
+            429 -> "Too many applications have been submitted recently. Please wait before trying again."
+            in 500..599 -> "The water association service is temporarily unavailable. Your application was not confirmed; please try again later."
+            else -> serverMessage.ifBlank { "Application submission failed (HTTP $code). Please try again." }
+        }
+    }
+    return when (error) {
+        is java.io.IOException -> "Connection problem. Check your internet connection and try again."
+        else -> "Application could not be submitted. Please try again later."
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -195,7 +222,7 @@ fun PublicConsumerApplicationScreen(onBack: () -> Unit) {
                             submitted = result.status == "pending"
                             status = if (submitted) "Application reference: ${result.application_id}" else result.message
                         } catch (error: Exception) {
-                            status = error.message ?: "Application could not be submitted. Please try again later."
+                            status = consumerApplicationError(error)
                         } finally {
                             submitting = false
                         }
